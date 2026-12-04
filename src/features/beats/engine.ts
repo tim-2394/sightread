@@ -2,8 +2,56 @@ import { nearestStep, noteFrequency, Pattern, TrackId, TRACKS, velocityOf } from
 
 const LOOKAHEAD_S = 0.12
 const TICK_MS = 25
+/** Exponential ramps cannot reach zero, so decays end at this level. */
+const ENV_FLOOR = 0.001
+const BASS_DECAY_S = 1.4
+const BASS_FADE_TC = 0.01
+const BASS_FADE_TAIL_S = 0.1
 
 export type MachineState = { pattern: Pattern; muted: TrackId[]; grit: boolean }
+
+/** A decay as `voice` schedules it: exponential ramp from `peak` at `start` down to ENV_FLOOR at `start + decay`. */
+export type Envelope = { peak: number; start: number; decay: number }
+
+/** The level an envelope has reached at time t, following the same curve as exponentialRampToValueAtTime. */
+export function envelopeLevel(env: Envelope, t: number): number {
+  const x = (t - env.start) / env.decay
+  if (x <= 0) return env.peak
+  if (x >= 1) return ENV_FLOOR
+  return env.peak * Math.pow(ENV_FLOOR / env.peak, x)
+}
+
+/** The AudioParam methods used to cut an envelope. Typed loosely so tests can pass a fake. */
+export interface GainParamLike {
+  setValueAtTime(value: number, time: number): unknown
+  setTargetAtTime(target: number, time: number, timeConstant: number): unknown
+  cancelScheduledValues(time: number): unknown
+  /** Missing in Firefox, so callers must not assume it exists. */
+  cancelAndHoldAtTime?(time: number): unknown
+}
+
+/**
+ * Cut an envelope at time t and fade it out from there.
+ *
+ * Scheduled events at or after t are removed, which also removes the ramp that is still
+ * decaying. Without a hold, the gain would fall back to the last set value (the peak) and
+ * the note would sound again. So the level reached at t is pinned before the fade starts.
+ * A note that has not started by t is zeroed, so it never sounds.
+ */
+export function cutEnvelope(param: GainParamLike, env: Envelope, t: number) {
+  if (t <= env.start) {
+    param.cancelScheduledValues(t)
+    param.setValueAtTime(0, t)
+    return
+  }
+  if (param.cancelAndHoldAtTime) {
+    param.cancelAndHoldAtTime(t)
+  } else {
+    param.cancelScheduledValues(t)
+    param.setValueAtTime(envelopeLevel(env, t), t)
+  }
+  param.setTargetAtTime(0, t, BASS_FADE_TC)
+}
 
 /**
  * A small drum machine built from WebAudio oscillators and noise, so it needs no sample files.
@@ -15,7 +63,7 @@ export class DrumMachine {
   private out!: AudioNode
   private noise!: AudioBuffer
   private shaper!: WaveShaperNode
-  private bass: { gain: GainNode; osc: OscillatorNode } | null = null
+  private bass: { gain: GainNode; osc: OscillatorNode; env: Envelope } | null = null
   private timer: ReturnType<typeof setInterval> | null = null
   private nextTime = 0
   private counter = 0
@@ -158,12 +206,12 @@ export class DrumMachine {
     return src
   }
 
+  /** Cut the sounding 808, if any, at time t. Its oscillator is stopped too. */
   private silenceBass(t: number) {
     if (!this.bass) return
-    const { gain, osc } = this.bass
-    gain.gain.cancelScheduledValues(t)
-    gain.gain.setTargetAtTime(0, t, 0.01)
-    osc.stop(t + 0.1)
+    const { gain, osc, env } = this.bass
+    cutEnvelope(gain.gain, env, t)
+    osc.stop(t <= env.start ? t : t + BASS_FADE_TAIL_S)
     this.bass = null
   }
 
@@ -173,7 +221,7 @@ export class DrumMachine {
     const gain = (peak: number, decay: number) => {
       const g = ctx.createGain()
       g.gain.setValueAtTime(peak, t)
-      g.gain.exponentialRampToValueAtTime(0.001, t + decay)
+      g.gain.exponentialRampToValueAtTime(ENV_FLOOR, t + decay)
       return g
     }
     const filter = (type: BiquadFilterType, freq: number, q = 1) => {
@@ -249,11 +297,12 @@ export class DrumMachine {
         const o = ctx.createOscillator()
         o.frequency.setValueAtTime(f * 1.6, t)
         o.frequency.exponentialRampToValueAtTime(f, t + 0.05)
-        const g = gain(v * 1.2, 1.4)
+        const env: Envelope = { peak: v * 1.2, start: t, decay: BASS_DECAY_S }
+        const g = gain(env.peak, env.decay)
         o.connect(g).connect(grit ? this.shaper : out)
         o.start(t)
         o.stop(t + 1.5)
-        this.bass = { gain: g, osc: o }
+        this.bass = { gain: g, osc: o, env }
         break
       }
     }
