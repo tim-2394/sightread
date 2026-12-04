@@ -91,7 +91,7 @@ function StartProgressSidebar({ pathname, search }: { pathname: string; search: 
           aria-label={open ? undefined : 'Expand Start here sidebar'}
           className={clsx(
             'flex min-h-8 w-full items-center justify-between gap-3 text-left',
-            !open && 'md:justify-center',
+            !open && 'md:flex-col md:justify-center md:gap-2',
           )}
         >
           <span className={clsx('flex min-w-0 items-center gap-2', !open && 'md:hidden')}>
@@ -100,6 +100,11 @@ function StartProgressSidebar({ pathname, search }: { pathname: string; search: 
               {finishedCount} of {START_STEPS.length} steps
             </span>
           </span>
+          {!open && (
+            <span className="hidden text-xs font-semibold tracking-wide [writing-mode:vertical-rl] md:block">
+              Start here
+            </span>
+          )}
           <span aria-hidden="true">{open ? '−' : '＋'}</span>
         </button>
         <nav

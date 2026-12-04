@@ -58,7 +58,7 @@ function unmount() {
 /** Anchors in the desktop nav, looked up by their visible label. */
 function desktopNavLink(label: string) {
   return Array.from(container.querySelectorAll('a')).find(
-    (a) => a.textContent === label && a.closest('.md\\:flex'),
+    (a) => a.textContent === label && a.closest('.lg\\:flex'),
   ) as HTMLAnchorElement | undefined
 }
 

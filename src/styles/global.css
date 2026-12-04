@@ -164,6 +164,14 @@
   --canvas-key-white-label: #57534e;
   --canvas-key-black: #1c1917;
   --canvas-key-black-stroke: #0c0a09;
+  --theme-posture-key: #fffdf5;
+  --theme-posture-key-stroke: #57534e;
+  --theme-posture-key-base: #a8a29e;
+  --theme-posture-skin: #e7aa89;
+  --theme-posture-outline: #7c4b37;
+  --theme-posture-crease: #9a6a54;
+  --theme-posture-guide: #a16207;
+  --theme-posture-label: #92400e;
 }
 
 html {
@@ -195,6 +203,14 @@ html[data-theme='dark'] {
   --canvas-key-white-label: #e5e7eb;
   --canvas-key-black: #111318;
   --canvas-key-black-stroke: #07080a;
+  --theme-posture-key: #252b34;
+  --theme-posture-key-stroke: #bdc6d2;
+  --theme-posture-key-base: #596273;
+  --theme-posture-skin: #c99576;
+  --theme-posture-outline: #f3d2bd;
+  --theme-posture-crease: #f3d2bd;
+  --theme-posture-guide: #fcd34d;
+  --theme-posture-label: #fcd34d;
 
   /* Neutral utility colors are remapped together so existing pages share one dark palette. */
   --color-gray-50: #8490a1;
@@ -248,6 +264,10 @@ html[data-theme='dark'] {
 }
 
 @layer utilities {
+  html[data-theme='dark'] .theme-posture-skin {
+    fill-opacity: 0.9;
+  }
+
   html[data-theme='dark'] .bg-white {
     background-color: var(--theme-page-surface);
   }

@@ -43,6 +43,7 @@ function applyTheme(preference: ThemePreference) {
   root.dataset.theme = theme
   root.dataset.themePreference = preference
   root.style.colorScheme = theme
+  root.style.backgroundColor = isDark ? 'hsl(230 20% 8%)' : '#fff'
 }
 
 export function ThemeProvider({ children }: PropsWithChildren) {

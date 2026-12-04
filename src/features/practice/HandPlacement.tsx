@@ -121,44 +121,53 @@ export function PostureView({ hand = 'right' }: { hand?: PianoHand }) {
       aria-label={`Side profile of the ${hand} hand with a level wrist, curved finger, and thumb at the key`}
     >
       <g transform={hand === 'left' ? 'translate(360 0) scale(-1 1)' : undefined}>
-        <rect x={214} y={98} width={100} height={35} fill="#fffdf5" stroke="#57534e" />
-        <rect x={202} y={133} width={124} height={9} rx={1} fill="#a8a29e" />
+        <rect
+          x={214}
+          y={98}
+          width={100}
+          height={35}
+          fill="var(--theme-posture-key)"
+          stroke="var(--theme-posture-key-stroke)"
+        />
+        <rect x={202} y={133} width={124} height={9} rx={1} fill="var(--theme-posture-key-base)" />
         <path
+          className="theme-posture-skin"
           d="M 18 36 H 128 C 144 36 156 32 169 27 C 180 23 189 19 197 18 C 209 14 228 15 244 24 C 260 33 272 52 282 67 L 303 89 Q 311 96 310 100 Q 308 105 302 102 L 279 81 C 265 68 251 59 237 59 C 224 59 216 68 208 82 C 201 95 193 101 181 99 C 170 97 166 88 165 76 C 164 69 160 63 150 62 C 141 61 137 75 124 78 H 18 Z"
-          fill="#e7aa89"
+          fill="var(--theme-posture-skin)"
           fillOpacity={0.55}
-          stroke="#7c4b37"
+          stroke="var(--theme-posture-outline)"
           strokeWidth={1.7}
           strokeLinejoin="round"
         />
         <path
           d="M 18 58 H 143"
           fill="none"
-          stroke="#a16207"
+          stroke="var(--theme-posture-guide)"
           strokeDasharray="4 4"
           strokeWidth={1.2}
         />
         <path
           d="M 266 57 Q 273 62 278 70"
           fill="none"
-          stroke="#9a6a54"
+          stroke="var(--theme-posture-crease)"
           strokeOpacity={0.72}
           strokeWidth={1.1}
           strokeLinecap="round"
         />
         <path
+          className="theme-posture-skin"
           d="M 177 72 C 189 72 198 79 205 88 L 213 97 Q 217 102 212 105 Q 207 107 203 102 L 188 88 Q 182 82 175 83 Z"
-          fill="#e7aa89"
+          fill="var(--theme-posture-skin)"
           fillOpacity={0.55}
-          stroke="#7c4b37"
+          stroke="var(--theme-posture-outline)"
           strokeWidth={1.4}
           strokeLinejoin="round"
         />
       </g>
-      <text x={labelX} y={24} fontSize={10} fontWeight={600} fill="#92400e">
+      <text x={labelX} y={17} fontSize={10} fontWeight={600} fill="var(--theme-posture-label)">
         {hand === 'left' ? 'Left hand' : 'Right hand'}
       </text>
-      <text x={labelX} y={31} fontSize={8} fontWeight={600} fill="#92400e">
+      <text x={labelX} y={30} fontSize={8} fontWeight={600} fill="var(--theme-posture-label)">
         level wrist
       </text>
     </svg>
