@@ -22,7 +22,7 @@ import {
 } from '@/features/theory/chords'
 import { useLazyStableRef } from '@/hooks'
 import clsx from 'clsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { JamEngine } from './engine'
 
 type Settings = {
@@ -68,10 +68,24 @@ export default function JamPage() {
   } | null>(null)
   const startedAt = useRef<number | null>(null)
   const playedNotes = useRef(0)
+  const jamPracticeSecondsRef = useRef(jamPracticeSeconds)
+  jamPracticeSecondsRef.current = jamPracticeSeconds
 
   useNoteEvents((event) => {
     if (event.type === 'down' && startedAt.current !== null) playedNotes.current++
   })
+
+  const saveJamPractice = useCallback(() => {
+    if (startedAt.current === null) return
+    const seconds = Math.floor((Date.now() - startedAt.current) / 1000)
+    startedAt.current = null
+    if (playedNotes.current > 0 && seconds > 0) {
+      const total = jamPracticeSecondsRef.current + seconds
+      jamPracticeSecondsRef.current = total
+      setJamPracticeSeconds(total)
+    }
+    playedNotes.current = 0
+  }, [setJamPracticeSeconds])
 
   const start = () => {
     startedAt.current = Date.now()
@@ -81,13 +95,8 @@ export default function JamPage() {
     setRunning(true)
   }
   const stop = () => {
+    saveJamPractice()
     engine.stop()
-    if (startedAt.current !== null && playedNotes.current > 0) {
-      const seconds = Math.floor((Date.now() - startedAt.current) / 1000)
-      setJamPracticeSeconds(jamPracticeSeconds + seconds)
-    }
-    startedAt.current = null
-    playedNotes.current = 0
     setRunning(false)
     setPos(null)
   }
@@ -106,7 +115,18 @@ export default function JamPage() {
     // Restart only when the music itself changes, not on every bpm tweak.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chords])
-  useEffect(() => () => engine.stop(), [engine])
+  useEffect(() => {
+    const saveOnPageHide = () => {
+      saveJamPractice()
+      engine.stop()
+    }
+    window.addEventListener('pagehide', saveOnPageHide)
+    return () => {
+      window.removeEventListener('pagehide', saveOnPageHide)
+      saveJamPractice()
+      engine.stop()
+    }
+  }, [engine, saveJamPractice])
 
   const current = running && pos ? chords[pos.chordIndex] : chords[0]
   const scalePcs = scaleTones(key, progression.scale).map((t) => t.pc)

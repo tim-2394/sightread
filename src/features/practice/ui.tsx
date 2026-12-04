@@ -35,9 +35,9 @@ export function PracticeShell({ children }: PropsWithChildren) {
           })}
         </div>
       </div>
-      <div className="mx-auto flex w-full max-w-(--breakpoint-lg) grow flex-col gap-4 p-4 md:flex-row md:gap-6 md:p-8">
+      <div className="mx-auto flex w-full max-w-(--breakpoint-2xl) grow flex-col gap-4 p-4 md:flex-row md:gap-6 md:p-8">
         <StartProgressSidebar pathname={pathname} search={search} />
-        <main className="flex min-w-0 grow flex-col gap-6">{children}</main>
+        <div className="flex min-w-0 grow flex-col gap-6">{children}</div>
       </div>
     </div>
   )
@@ -45,7 +45,7 @@ export function PracticeShell({ children }: PropsWithChildren) {
 
 function StartProgressSidebar({ pathname, search }: { pathname: string; search: string }) {
   const navigate = useNavigate()
-  const [open, setOpen] = usePersistedState<boolean>('learnSidebarOpen', true)
+  const [open, setOpen] = usePersistedState<boolean>('learnSidebarOpen', false)
   const [done] = usePersistedState<string[]>('startDone', [])
   const [undone] = usePersistedState<string[]>('startUndone', [])
   const [handsPassed] = usePersistedState<string[]>('handsPassed', [])
@@ -74,26 +74,33 @@ function StartProgressSidebar({ pathname, search }: { pathname: string; search: 
   const finishedCount = START_STEPS.filter((step) =>
     isStepDone(step.id, progress, LESSONS.length, done, undone),
   ).length
+  const nextStep = START_STEPS.find(
+    (step) => !isStepDone(step.id, progress, LESSONS.length, done, undone),
+  )
   const currentSong = new URLSearchParams(search).get('id')
   const songId = currentSong
 
   return (
-    <aside className="w-full shrink-0 md:w-64">
-      <div className="rounded-xl bg-white p-4 shadow-sm">
+    <aside className={clsx('w-full shrink-0', open ? 'md:w-64' : 'md:w-10')}>
+      <div className={clsx('rounded-xl bg-white shadow-sm', open ? 'p-4' : 'p-2 md:p-1')}>
         <button
           type="button"
           aria-expanded={open}
           aria-controls="start-progress-steps"
           onClick={() => setOpen(!open)}
-          className="flex w-full items-center justify-between gap-3 text-left"
+          aria-label={open ? undefined : 'Expand Start here sidebar'}
+          className={clsx(
+            'flex min-h-8 w-full items-center justify-between gap-3 text-left',
+            !open && 'md:justify-center',
+          )}
         >
-          <span>
-            <span className="block font-semibold">Start here</span>
+          <span className={clsx('flex min-w-0 items-center gap-2', !open && 'md:hidden')}>
+            <span className="font-semibold">Start here</span>
             <span className="text-sm text-gray-600">
               {finishedCount} of {START_STEPS.length} steps
             </span>
           </span>
-          <span aria-hidden="true">{open ? '−' : '+'}</span>
+          <span aria-hidden="true">{open ? '−' : '＋'}</span>
         </button>
         <nav
           id="start-progress-steps"
@@ -105,12 +112,13 @@ function StartProgressSidebar({ pathname, search }: { pathname: string; search: 
             {START_STEPS.map((step, index) => {
               const isDone = isStepDone(step.id, progress, LESSONS.length, done, undone)
               const isCurrent = step.to === pathname || (step.song != null && songId === step.song)
+              const isNext = nextStep?.id === step.id
               const to = step.to ?? `/play?source=builtin&id=${encodeURIComponent(step.song ?? '')}`
               return (
                 <li key={step.id}>
                   <Link
                     to={to}
-                    aria-current={isCurrent ? 'step' : undefined}
+                    aria-current={isCurrent ? 'page' : undefined}
                     onClick={(event) => {
                       if (!step.song) return
                       event.preventDefault()
@@ -118,9 +126,9 @@ function StartProgressSidebar({ pathname, search }: { pathname: string; search: 
                     }}
                     className={clsx(
                       'flex items-center gap-2 rounded-lg px-2 py-2 text-sm no-underline',
-                      isCurrent
-                        ? 'bg-violet-100 font-semibold text-violet-900 ring-1 ring-violet-500'
-                        : 'text-gray-700 hover:bg-violet-50',
+                      isNext ? 'bg-violet-50 font-semibold text-violet-900' : 'text-gray-700',
+                      isCurrent && 'ring-2 ring-violet-500',
+                      !isCurrent && 'hover:bg-violet-50',
                     )}
                   >
                     <span

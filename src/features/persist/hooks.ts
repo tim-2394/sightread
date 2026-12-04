@@ -1,10 +1,12 @@
 import { isBrowser } from '@/utils'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Storage from './storage'
 
 const CHANGE_EVENT = 'sightread:persisted-state-change'
 
 export function usePersistedState<T>(key: string, init: T): [T, (state: T) => void] {
+  const initRef = useRef(init)
+  initRef.current = init
   const [state, setState] = useState<T>(() => {
     if (!isBrowser()) {
       return init
@@ -28,7 +30,7 @@ export function usePersistedState<T>(key: string, init: T): [T, (state: T) => vo
     const syncOtherTab = (event: StorageEvent) => {
       if (event.key !== key) return
       Storage.cache.delete(key)
-      setState(Storage.get<T>(key) ?? init)
+      setState(Storage.get<T>(key) ?? initRef.current)
     }
     window.addEventListener(CHANGE_EVENT, syncSameTab)
     window.addEventListener('storage', syncOtherTab)
@@ -36,7 +38,7 @@ export function usePersistedState<T>(key: string, init: T): [T, (state: T) => vo
       window.removeEventListener(CHANGE_EVENT, syncSameTab)
       window.removeEventListener('storage', syncOtherTab)
     }
-  }, [init, key])
+  }, [key])
 
   if (!isBrowser()) {
     return [init, () => {}]
