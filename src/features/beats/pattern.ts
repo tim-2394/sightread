@@ -73,3 +73,37 @@ export function noteLabel(midi: number): string {
 export function noteFrequency(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12)
 }
+
+/**
+ * Pad notes. A Launchkey in Drum mode sends C1 to D#2 (36 to 51) on MIDI channel 10, which
+ * matches General MIDI. The 808 has no GM note, so it gets 40 (E1), which is otherwise unused.
+ */
+export const PAD_CHANNEL = 9
+export const PAD_NOTES: Record<number, TrackId> = {
+  36: 'kick',
+  37: 'rim',
+  38: 'snare',
+  39: 'clap',
+  40: 'bass',
+  42: 'hat',
+  46: 'open',
+}
+
+/** Keep any key on a keyboard inside the 808 range (C1 to B2) while keeping its note name. */
+export function foldToBassRange(midi: number): number {
+  return 24 + (midi % 24)
+}
+
+/** Which step is closest in time to `t`? `history` holds recent scheduled steps. */
+export function nearestStep(history: { step: number; time: number }[], t: number): number | null {
+  let best: number | null = null
+  let bestDiff = Infinity
+  for (const h of history) {
+    const d = Math.abs(h.time - t)
+    if (d < bestDiff) {
+      bestDiff = d
+      best = h.step
+    }
+  }
+  return best
+}

@@ -1,4 +1,4 @@
-import { noteFrequency, Pattern, TrackId, TRACKS, velocityOf } from './pattern'
+import { nearestStep, noteFrequency, Pattern, TrackId, TRACKS, velocityOf } from './pattern'
 
 const LOOKAHEAD_S = 0.12
 const TICK_MS = 25
@@ -20,6 +20,7 @@ export class DrumMachine {
   private nextTime = 0
   private counter = 0
   private queue: { step: number; time: number }[] = []
+  private history: { step: number; time: number }[] = []
   private getState: (() => MachineState) | null = null
 
   private ensure(): AudioContext {
@@ -55,6 +56,7 @@ export class DrumMachine {
     this.getState = getState
     this.counter = 0
     this.queue = []
+    this.history = []
     this.nextTime = ctx.currentTime + 0.06
     this.timer = setInterval(this.tick, TICK_MS)
     this.tick()
@@ -81,6 +83,12 @@ export class DrumMachine {
       step = this.queue.shift()!.step
     }
     return step
+  }
+
+  /** The loop step nearest to this moment, for recording pad hits. Null when stopped. */
+  stepNow(): number | null {
+    if (!this.ctx || !this.timer) return null
+    return nearestStep(this.history, this.ctx.currentTime)
   }
 
   /** Play one sound right away, for feedback when you click a cell. */
@@ -136,6 +144,8 @@ export class DrumMachine {
       const t = this.nextTime + this.swingDelay(p, idx, stepSec)
       this.scheduleStep(p, idx, t, state.muted, state.grit)
       this.queue.push({ step: idx, time: t })
+      this.history.push({ step: idx, time: t })
+      if (this.history.length > 48) this.history.shift()
       this.nextTime += stepSec
       this.counter++
     }

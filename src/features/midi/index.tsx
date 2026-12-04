@@ -117,6 +117,7 @@ export type MidiEvent = {
   velocity: number
   note: number
   timeStamp: number
+  channel?: number
 }
 
 function parseMidiMessage(event: MIDIMessageEvent): MidiEvent | null {
@@ -139,6 +140,7 @@ function parseMidiMessage(event: MIDIMessageEvent): MidiEvent | null {
     note: data[1],
     velocity: data[2],
     timeStamp: event.timeStamp,
+    channel: status & 0x0f,
   }
 }
 
@@ -238,10 +240,10 @@ class MidiState {
     return this.pressedNotes
   }
 
-  press(note: number, velocity: number) {
+  press(note: number, velocity: number, channel?: number) {
     const time = Date.now()
     this.pressedNotes.set(note, { time, vel: velocity })
-    this.notify({ note, velocity, type: 'down', time })
+    this.notify({ note, velocity, type: 'down', time, channel })
   }
   pressOutput(note: number, volume: number) {
     for (const output of enabledOutputDevices) {
@@ -252,9 +254,9 @@ class MidiState {
     }
   }
 
-  release(note: number) {
+  release(note: number, channel?: number) {
     this.pressedNotes.delete(note)
-    this.notify({ note, type: 'up', time: Date.now() })
+    this.notify({ note, type: 'up', time: Date.now(), channel })
   }
 
   releaseOutput(note: number) {
@@ -287,11 +289,11 @@ function onMidiMessage(e: MIDIMessageEvent) {
     return
   }
 
-  const { note, velocity } = msg
+  const { note, velocity, channel } = msg
   if (msg.type === 'on' && msg.velocity > 0) {
-    midiState.press(note, velocity)
+    midiState.press(note, velocity, channel)
   } else {
-    midiState.release(note)
+    midiState.release(note, channel)
   }
 }
 

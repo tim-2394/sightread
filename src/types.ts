@@ -125,6 +125,8 @@ export type MidiStateEvent = {
   note: number
   time: number
   velocity?: number
+  /** MIDI channel, 0 to 15. Only set for events from a MIDI device. Drum pads are channel 9. */
+  channel?: number
 }
 
 export type HandSettings = {

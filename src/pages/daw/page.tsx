@@ -1,6 +1,7 @@
 import { usePersistedState } from '@/features/persist'
 import { Panel, PracticeShell } from '@/features/practice/ui'
 import clsx from 'clsx'
+import { Link } from 'react-router'
 import { DAW_TIPS, FL_KEYS, GM_NOTES, LOGIC_KEYS } from './tips'
 
 type View = 'both' | 'fl' | 'logic'
@@ -58,6 +59,26 @@ export default function DawPage() {
           </div>
         </Panel>
       ))}
+
+      <Panel title="Your Launchkey 49 MK3">
+        <div className="flex max-w-prose flex-col gap-3 text-gray-700">
+          <p>
+            In Drum mode the 16 pads send the notes C1 to D#2 (note numbers 36 to 51) on MIDI
+            channel 10. Note names differ between apps, so go by the numbers. That is the General
+            MIDI drum layout, the same one the sequencer exports. So a beat you record on the pads
+            in FL Studio or Logic plays the right sounds on any GM-style kit.
+          </p>
+          <p>
+            In this app: the pads play drums in the <Link to="/sequencer">Sequencer</Link> and can
+            record into the grid. The keys play the 808. Any key or pad also works as a tap in{' '}
+            <Link to="/rhythm">Rhythm</Link> and the quiz.
+          </p>
+          <p className="text-sm text-gray-600">
+            Source: Novation's Launchkey user guide. Press the Drum button on the Launchkey if the
+            pads send other notes.
+          </p>
+        </div>
+      </Panel>
 
       <Panel title="Drum notes (General MIDI)">
         <p className="mb-3 max-w-prose text-sm text-gray-600">

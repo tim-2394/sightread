@@ -2,9 +2,12 @@ import { DrumMachine, MachineState } from '@/features/beats/engine'
 import { downloadMidi } from '@/features/beats/midi'
 import {
   emptyRows,
+  foldToBassRange,
   nextCell,
   noteLabel,
   pad,
+  PAD_CHANNEL,
+  PAD_NOTES,
   Pattern,
   setCell,
   STEP_COUNTS,
@@ -13,6 +16,7 @@ import {
 } from '@/features/beats/pattern'
 import { getPreset, PRESETS } from '@/features/beats/presets'
 import { usePersistedState } from '@/features/persist'
+import { useNoteEvents } from '@/features/practice/hooks'
 import {
   buttonClass,
   Field,
@@ -51,6 +55,8 @@ export default function SequencerPage() {
   const [grit, setGrit] = useState(true)
   const [playing, setPlaying] = useState(false)
   const [step, setStep] = useState<number | null>(null)
+  const [recording, setRecording] = useState(false)
+  const [lastPad, setLastPad] = useState<string | null>(null)
   const [params] = useSearchParams()
 
   const machine = useRef<DrumMachine | null>(null)
@@ -82,6 +88,33 @@ export default function SequencerPage() {
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
   }, [playing])
+
+  // Play it live. Drum pads (MIDI channel 10) hit the drums. Other keys play the 808.
+  // While recording, hits are written into the nearest step.
+  useNoteEvents((e) => {
+    if (e.type !== 'down' || e.channel === undefined) return
+    const { pattern: p } = latest.current
+    const isPad = e.channel === PAD_CHANNEL
+    const track: TrackId | undefined = isPad ? PAD_NOTES[e.note] : 'bass'
+    if (!track) return
+    const bassNote = track === 'bass' && !isPad ? foldToBassRange(e.note) : p.bassNote
+    const vel = e.velocity ?? 100
+    getMachine().audition(track, { velocity: vel, bassNote, grit: latest.current.grit })
+    setLastPad(
+      `${isPad ? `Pad ${e.note}` : `Key ${noteLabel(e.note)}`} → ${TRACKS.find((t) => t.id === track)?.label}`,
+    )
+
+    const at = machine.current?.stepNow()
+    if (!recording || at === null || at === undefined || at >= p.steps) return
+    const next: Pattern = {
+      ...p,
+      bassNote,
+      rows: { ...p.rows, [track]: setCell(p.rows[track], at, vel >= 70 ? 'x' : 'o') },
+    }
+    latest.current = { ...latest.current, pattern: next }
+    setSaved(next)
+    setPresetId('')
+  })
 
   function toggle() {
     const m = getMachine()
@@ -251,6 +284,16 @@ export default function SequencerPage() {
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button
+            className={recording ? buttonClass : ghostButtonClass}
+            onClick={() => {
+              if (!recording && !playing) toggle()
+              setRecording(!recording)
+            }}
+            title="While it plays, hits from your MIDI pads are written into the grid"
+          >
+            {recording ? '● Recording' : 'Record pads'}
+          </button>
           <button className={ghostButtonClass} onClick={() => downloadMidi(pattern)}>
             Download MIDI
           </button>
@@ -262,6 +305,12 @@ export default function SequencerPage() {
             Distort the 808
           </label>
         </div>
+        <p className="mt-3 max-w-prose text-sm text-gray-600">
+          <b>MIDI pads:</b> with a Launchkey in Drum mode the pads play these sounds. Press Record
+          pads and play along with the loop. Each hit lands on the nearest step, and harder hits are
+          full, softer ones are soft. Keys on a keyboard play the 808 and set its note.{' '}
+          {lastPad ? <span className="text-gray-900">Last: {lastPad}.</span> : null}
+        </p>
         <p className="mt-3 max-w-prose text-sm text-gray-600">
           The MIDI file is one loop. Drums are on channel 10 (General MIDI notes), the 808 is on
           channel 1 so you can give it its own sound. Swing is built into the timing. See the{' '}

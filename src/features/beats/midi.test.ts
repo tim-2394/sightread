@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { patternToMidi, PPQ } from './midi'
-import { emptyRows, pad } from './pattern'
+import { emptyRows, foldToBassRange, nearestStep, pad, PAD_NOTES, TRACKS } from './pattern'
 import { PRESETS } from './presets'
 
 type Ev = { tick: number; status: number; data: number[] }
@@ -89,6 +89,35 @@ describe('patternToMidi', () => {
       expect(p.pattern.steps).toBeLessThanOrEqual(16)
       const { events } = read(patternToMidi(p.pattern))
       expect(events.some((e) => e.status === 0x99 || e.status === 0x90)).toBe(true)
+    }
+  })
+})
+
+describe('pads', () => {
+  test('nearestStep picks the closest scheduled step', () => {
+    const history = [
+      { step: 3, time: 1.0 },
+      { step: 4, time: 1.2 },
+      { step: 5, time: 1.4 },
+    ]
+    expect(nearestStep(history, 1.27)).toBe(4)
+    expect(nearestStep(history, 1.35)).toBe(5)
+    expect(nearestStep(history, 0.5)).toBe(3)
+    expect(nearestStep([], 1)).toBeNull()
+  })
+
+  test('pad notes match the General MIDI notes we export', () => {
+    for (const t of TRACKS) {
+      if (t.note !== null) expect(PAD_NOTES[t.note]).toBe(t.id)
+    }
+  })
+
+  test('foldToBassRange keeps the note name and stays in C1 to B2', () => {
+    for (let n = 0; n < 128; n++) {
+      const f = foldToBassRange(n)
+      expect(f).toBeGreaterThanOrEqual(24)
+      expect(f).toBeLessThan(48)
+      expect(f % 12).toBe(n % 12)
     }
   })
 })
