@@ -379,7 +379,9 @@ function Asking(props: {
           )}
         >
           <b>{result === 'right' ? 'Correct!' : 'Not quite.'}</b> {question.explanation}
-          {played && result === 'wrong' && <div className="mt-1 text-sm">{played}</div>}
+          {played && (result === 'wrong' || answer.type === 'tap') && (
+            <div className="mt-1 text-sm">{played}</div>
+          )}
         </div>
       )}
 
