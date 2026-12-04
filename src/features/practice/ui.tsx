@@ -4,6 +4,7 @@ import { PropsWithChildren, ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 
 const TABS = [
+  { to: '/start', label: 'Start here' },
   { to: '/hands', label: 'Keys & fingers' },
   { to: '/rhythm', label: 'Rhythm' },
   { to: '/learn', label: 'Read music' },
