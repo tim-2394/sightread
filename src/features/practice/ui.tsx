@@ -2,20 +2,7 @@ import { AppBar } from '@/components'
 import clsx from 'clsx'
 import { PropsWithChildren, ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-
-const TABS = [
-  { to: '/start', label: 'Start here' },
-  { to: '/hands', label: 'Keys & fingers' },
-  { to: '/rhythm', label: 'Rhythm' },
-  { to: '/learn', label: 'Read music' },
-  { to: '/chords', label: 'Chords' },
-  { to: '/scales', label: 'Scales' },
-  { to: '/jam', label: 'Jam' },
-  { to: '/beats', label: 'Beat making' },
-  { to: '/sequencer', label: 'Sequencer' },
-  { to: '/daw', label: 'DAW tips' },
-  { to: '/quiz', label: 'Quiz' },
-]
+import { LEARN_TABS } from './tabs'
 
 /** Page frame shared by Read music, Chords, Scales and Jam. */
 export function PracticeShell({ children }: PropsWithChildren) {
@@ -24,21 +11,25 @@ export function PracticeShell({ children }: PropsWithChildren) {
     <div className="flex min-h-screen flex-col bg-gray-100 text-gray-900">
       <AppBar />
       <div className="border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-(--breakpoint-lg) gap-1 overflow-x-auto px-4 md:px-8">
-          {TABS.map((tab) => (
-            <Link
-              key={tab.to}
-              to={tab.to}
-              className={clsx(
-                'border-b-2 px-4 py-3 text-sm font-medium whitespace-nowrap no-underline transition',
-                pathname === tab.to
-                  ? 'border-violet-600 text-violet-700'
-                  : 'border-transparent text-gray-600 hover:text-gray-900',
-              )}
-            >
-              {tab.label}
-            </Link>
-          ))}
+        <div className="mx-auto flex max-w-(--breakpoint-lg) gap-1 overflow-x-auto px-4 md:px-8 lg:max-w-none">
+          {LEARN_TABS.map((tab) => {
+            const isActive = pathname === tab.to
+            return (
+              <Link
+                key={tab.to}
+                to={tab.to}
+                aria-current={isActive ? 'page' : undefined}
+                className={clsx(
+                  'border-b-2 px-4 py-3 text-sm font-medium whitespace-nowrap no-underline transition',
+                  isActive
+                    ? 'border-violet-600 text-violet-700'
+                    : 'border-transparent text-gray-600 hover:text-gray-900',
+                )}
+              >
+                {tab.label}
+              </Link>
+            )
+          })}
         </div>
       </div>
       <div className="mx-auto flex w-full max-w-(--breakpoint-lg) grow flex-col gap-6 p-4 md:p-8">

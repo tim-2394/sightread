@@ -1,4 +1,5 @@
 import { Sizer } from '@/components'
+import { LEARN_TABS } from '@/features/practice/tabs'
 import { LucideGithub as GitHub, Logo, Menu, Youtube } from '@/icons'
 import clsx from 'clsx'
 import { PropsWithChildren } from 'react'
@@ -16,7 +17,15 @@ const navItems: NavItem[] = [
   { route: '/about', label: 'About' },
 ]
 
+/** Whether a header item is the current section. Learn covers every Learn tab; Learn a song covers its play route. */
+function isNavActive(route: string, pathname: string) {
+  if (route === '/start') return LEARN_TABS.some((tab) => tab.to === pathname)
+  if (route === '/songs') return pathname === '/songs' || pathname === '/play'
+  return pathname === route
+}
+
 export default function AppBar() {
+  const currentRoute = useLocation().pathname
   return (
     <div
       className="relative flex h-[50px] min-h-[50px] flex-col justify-center bg-violet-600 shadow-sm"
@@ -27,7 +36,7 @@ export default function AppBar() {
         paddingLeft: 'calc(100vw - 100%)',
       }}
     >
-      <div className="mx-auto flex w-full items-center justify-center pl-6 md:max-w-(--breakpoint-lg)">
+      <div className="mx-auto flex w-full items-center justify-center pl-6 md:max-w-(--breakpoint-lg) lg:max-w-none">
         <div className="absolute top-1/2 right-5 left-5 z-10 -translate-y-1/2 md:hidden">
           <SmallWindowNav />
         </div>
@@ -43,6 +52,7 @@ export default function AppBar() {
                 to={nav.route}
                 key={nav.label}
                 label={nav.label}
+                isActive={isNavActive(nav.route, currentRoute)}
                 activeClassName="bg-violet-700/90 text-white"
               />
             )
@@ -80,13 +90,16 @@ function SmallWindowNav() {
       <Popover className="w-[min(90vw,360px)] rounded-2xl border border-white/10 bg-violet-900/95 p-2 shadow-xl backdrop-blur">
         <RacMenu className="outline-none">
           {navItems.map((nav) => {
+            const isActive = isNavActive(nav.route, currentRoute)
             return (
               <MenuItem
                 key={nav.label}
                 onAction={() => navigate(nav.route)}
+                aria-current={isActive ? 'page' : undefined}
                 className={clsx(
                   'flex w-full items-center rounded-xl px-3 py-2 text-base font-medium text-white/90 transition outline-none',
                   'data-[focused]:bg-white/15 data-[pressed]:bg-white/10',
+                  isActive && 'bg-white/15 font-bold text-white',
                 )}
               >
                 {nav.label}
@@ -123,17 +136,18 @@ function NavItem(
     to: string
     className?: string
     label: string
+    isActive: boolean
     activeClassName?: string
   }>,
 ) {
-  const currentRoute = useLocation().pathname
   return (
     <Link
       to={props.to}
+      aria-current={props.isActive ? 'page' : undefined}
       className={clsx(
         'inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-violet-700/90 active:bg-violet-800/90',
         props.className,
-        currentRoute === props.to && (props.activeClassName || 'font-bold'),
+        props.isActive && (props.activeClassName || 'font-bold'),
       )}
     >
       {props.label}
