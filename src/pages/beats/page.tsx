@@ -1,7 +1,8 @@
 import { usePersistedState } from '@/features/persist'
-import { buttonClass, Panel, PracticeShell } from '@/features/practice/ui'
+import { buttonClass, ghostButtonClass, Panel, PracticeShell } from '@/features/practice/ui'
 import clsx from 'clsx'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { BEAT_LESSONS, BeatLesson, GridRow } from './lessons'
 
 export default function BeatsPage() {
@@ -99,6 +100,23 @@ function LessonView(props: {
           </figure>
         ))}
       </Panel>
+
+      {lesson.open && (
+        <Panel title="Hear it">
+          <div className="flex flex-wrap gap-2">
+            {lesson.open.map((o) => (
+              <Link
+                key={o.preset}
+                to={`/sequencer?preset=${o.preset}`}
+                className={clsx(ghostButtonClass, 'no-underline')}
+              >
+                {o.label}
+              </Link>
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-gray-600">Opens in the sequencer so you can change it.</p>
+        </Panel>
+      )}
 
       {lesson.tryIt && (
         <Panel title="Try it">

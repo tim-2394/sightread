@@ -7,6 +7,7 @@ export default [
   route('hands', './hands/page.tsx'),
   route('rhythm', './rhythm/page.tsx'),
   route('beats', './beats/page.tsx'),
+  route('sequencer', './sequencer/page.tsx'),
   route('quiz', './quiz/page.tsx'),
   route('learn', './learn/page.tsx'),
   route('chords', './chords/page.tsx'),

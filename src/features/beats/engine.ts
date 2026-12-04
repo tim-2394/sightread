@@ -1,0 +1,221 @@
+import { noteFrequency, Pattern, TrackId, TRACKS, velocityOf } from './pattern'
+
+const LOOKAHEAD_S = 0.12
+const TICK_MS = 25
+
+export type MachineState = { pattern: Pattern; muted: TrackId[]; grit: boolean }
+
+/**
+ * A small drum machine built from WebAudio oscillators and noise, so it needs no sample files.
+ * Hits are scheduled slightly ahead on the audio clock, which keeps the timing tight even
+ * when the page is busy.
+ */
+export class DrumMachine {
+  private ctx: AudioContext | null = null
+  private out!: AudioNode
+  private noise!: AudioBuffer
+  private shaper!: WaveShaperNode
+  private bass: { gain: GainNode; osc: OscillatorNode } | null = null
+  private timer: ReturnType<typeof setInterval> | null = null
+  private nextTime = 0
+  private counter = 0
+  private queue: { step: number; time: number }[] = []
+  private getState: (() => MachineState) | null = null
+
+  private ensure(): AudioContext {
+    if (this.ctx) return this.ctx
+    const ctx = new AudioContext()
+    const master = ctx.createGain()
+    master.gain.value = 0.8
+    const comp = ctx.createDynamicsCompressor()
+    master.connect(comp).connect(ctx.destination)
+    this.out = master
+
+    const len = ctx.sampleRate
+    this.noise = ctx.createBuffer(1, len, ctx.sampleRate)
+    const data = this.noise.getChannelData(0)
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1
+
+    this.shaper = ctx.createWaveShaper()
+    const curve = new Float32Array(1024)
+    for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / 511.5 - 1) * 6) / 1.5)
+    this.shaper.curve = curve
+    this.shaper.connect(this.out)
+    this.ctx = ctx
+    return ctx
+  }
+
+  get running() {
+    return this.timer !== null
+  }
+
+  start(getState: () => MachineState) {
+    const ctx = this.ensure()
+    void ctx.resume()
+    this.getState = getState
+    this.counter = 0
+    this.queue = []
+    this.nextTime = ctx.currentTime + 0.06
+    this.timer = setInterval(this.tick, TICK_MS)
+    this.tick()
+  }
+
+  stop() {
+    if (this.timer) clearInterval(this.timer)
+    this.timer = null
+    this.queue = []
+    this.silenceBass(this.ctx?.currentTime ?? 0)
+  }
+
+  dispose() {
+    this.stop()
+    void this.ctx?.close()
+    this.ctx = null
+  }
+
+  /** The step that is audible right now, or null when stopped. */
+  currentStep(): number | null {
+    if (!this.ctx || !this.timer) return null
+    let step: number | null = null
+    while (this.queue.length && this.queue[0].time <= this.ctx.currentTime) {
+      step = this.queue.shift()!.step
+    }
+    return step
+  }
+
+  /** Play one sound right away, for feedback when you click a cell. */
+  audition(track: TrackId, state: MachineState, velocity = 100) {
+    const ctx = this.ensure()
+    void ctx.resume()
+    this.voice(track, ctx.currentTime + 0.005, velocity / 127, state.pattern.bassNote, state.grit)
+  }
+
+  private tick = () => {
+    const ctx = this.ctx
+    const state = this.getState?.()
+    if (!ctx || !state) return
+    const p = state.pattern
+    while (this.nextTime < ctx.currentTime + LOOKAHEAD_S) {
+      const stepSec = 60 / p.bpm / 4
+      const idx = this.counter % p.steps
+      const swing = idx % 2 === 1 ? (p.swing / 50 - 1) * stepSec : 0
+      const t = this.nextTime + swing
+      for (const track of TRACKS) {
+        if (state.muted.includes(track.id)) continue
+        const v = velocityOf(p.rows[track.id][idx] ?? '.')
+        if (v) this.voice(track.id, t, v / 127, p.bassNote, state.grit)
+      }
+      this.queue.push({ step: idx, time: t })
+      this.nextTime += stepSec
+      this.counter++
+    }
+  }
+
+  private noiseSource(t: number, dur: number): AudioBufferSourceNode {
+    const src = this.ctx!.createBufferSource()
+    src.buffer = this.noise
+    src.start(t, Math.random() * 0.5, dur)
+    return src
+  }
+
+  private silenceBass(t: number) {
+    if (!this.bass) return
+    const { gain, osc } = this.bass
+    gain.gain.cancelScheduledValues(t)
+    gain.gain.setTargetAtTime(0, t, 0.01)
+    osc.stop(t + 0.1)
+    this.bass = null
+  }
+
+  private voice(track: TrackId, t: number, v: number, bassNote: number, grit: boolean) {
+    const ctx = this.ctx!
+    const out = this.out
+    const gain = (peak: number, decay: number) => {
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(peak, t)
+      g.gain.exponentialRampToValueAtTime(0.001, t + decay)
+      return g
+    }
+    const filter = (type: BiquadFilterType, freq: number, q = 1) => {
+      const f = ctx.createBiquadFilter()
+      f.type = type
+      f.frequency.value = freq
+      f.Q.value = q
+      return f
+    }
+
+    switch (track) {
+      case 'kick': {
+        const o = ctx.createOscillator()
+        o.frequency.setValueAtTime(165, t)
+        o.frequency.exponentialRampToValueAtTime(46, t + 0.1)
+        o.connect(gain(v * 1.1, 0.45)).connect(out)
+        o.start(t)
+        o.stop(t + 0.5)
+        break
+      }
+      case 'snare': {
+        const n = this.noiseSource(t, 0.25)
+        n.connect(filter('highpass', 1500))
+          .connect(gain(v * 0.7, 0.18))
+          .connect(out)
+        const o = ctx.createOscillator()
+        o.type = 'triangle'
+        o.frequency.setValueAtTime(220, t)
+        o.frequency.exponentialRampToValueAtTime(130, t + 0.08)
+        o.connect(gain(v * 0.6, 0.1)).connect(out)
+        o.start(t)
+        o.stop(t + 0.15)
+        break
+      }
+      case 'clap': {
+        const n = this.noiseSource(t, 0.3)
+        const g = ctx.createGain()
+        g.gain.setValueAtTime(0.0001, t)
+        for (const dt of [0, 0.011, 0.022]) {
+          g.gain.setValueAtTime(v * 0.8, t + dt)
+          g.gain.exponentialRampToValueAtTime(0.05, t + dt + 0.009)
+        }
+        g.gain.setValueAtTime(v * 0.8, t + 0.033)
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22)
+        n.connect(filter('bandpass', 1500, 0.9))
+          .connect(g)
+          .connect(out)
+        break
+      }
+      case 'hat':
+      case 'open': {
+        const decay = track === 'hat' ? 0.05 : 0.32
+        const n = this.noiseSource(t, decay + 0.05)
+        n.connect(filter('highpass', 7500))
+          .connect(gain(v * 0.45, decay))
+          .connect(out)
+        break
+      }
+      case 'rim': {
+        const o = ctx.createOscillator()
+        o.type = 'square'
+        o.frequency.value = 1650
+        o.connect(filter('bandpass', 1650, 4))
+          .connect(gain(v * 0.5, 0.035))
+          .connect(out)
+        o.start(t)
+        o.stop(t + 0.06)
+        break
+      }
+      case 'bass': {
+        this.silenceBass(t)
+        const f = noteFrequency(bassNote)
+        const o = ctx.createOscillator()
+        o.frequency.setValueAtTime(f * 1.6, t)
+        o.frequency.exponentialRampToValueAtTime(f, t + 0.05)
+        const g = gain(v * 1.2, 1.4)
+        o.connect(g).connect(grit ? this.shaper : out)
+        o.start(t)
+        o.stop(t + 1.5)
+        this.bass = { gain: g, osc: o }
+        break
+      }
+    }
+  }
+}

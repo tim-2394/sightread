@@ -7,6 +7,8 @@ export type BeatLesson = {
   body: string[]
   /** Small pattern diagrams. Each is one bar of 16 steps unless noted. */
   grids?: { caption: string; rows: GridRow[] }[]
+  /** Presets to open in the sequencer. */
+  open?: { preset: string; label: string }[]
   /** Short "try this" tasks. Work in any DAW. */
   tryIt?: string[]
   /** What to look for in the DAW. */
@@ -45,6 +47,10 @@ export const BEAT_LESSONS: BeatLesson[] = [
   },
   {
     id: 'drums',
+    open: [
+      { preset: 'basic', label: 'Basic: kick and snare' },
+      { preset: 'heavy-rock', label: 'Heavy rock' },
+    ],
     title: 'What each drum does',
     body: [
       'A basic beat has three jobs. The kick is the low pulse. It sets where the weight is. The snare or clap is the backbeat. It tells you where to nod your head. The hi-hat is the clock. It fills in the small steps between.',
@@ -76,6 +82,10 @@ export const BEAT_LESSONS: BeatLesson[] = [
   },
   {
     id: 'rap',
+    open: [
+      { preset: 'boom-bap', label: 'Boom bap' },
+      { preset: 'trap', label: 'Trap half-time' },
+    ],
     title: 'Rap beats: boom bap and trap',
     body: [
       'Two patterns cover a lot of rap. Boom bap is the classic: kick and snare with a lazy bounce around 85 to 95 BPM. Trap uses half-time: one snare on beat 3, fast hi-hats, and a long 808 bass that doubles as the kick.',
@@ -116,6 +126,10 @@ export const BEAT_LESSONS: BeatLesson[] = [
   },
   {
     id: 'groove',
+    open: [
+      { preset: 'boom-bap', label: 'Straight boom bap' },
+      { preset: 'boom-bap-loose', label: 'With ghost notes and swing' },
+    ],
     title: 'Groove: swing, velocity and loose timing',
     body: [
       'A perfectly even grid sounds robotic. Three tricks make it feel human. Swing delays every second 16th step a little. Velocity makes some hits louder than others. Nudging moves a hit slightly before or after the grid line.',
@@ -148,6 +162,10 @@ export const BEAT_LESSONS: BeatLesson[] = [
   },
   {
     id: 'bass',
+    open: [
+      { preset: 'trap', label: 'Trap with 808' },
+      { preset: 'sparse-bounce', label: 'Sparse bounce' },
+    ],
     title: 'Bass and 808s',
     body: [
       'The bass is the other half of the foundation. It must work with the kick. If both hit hard on the same step, they fight for the same low frequencies. Let the kick hit and the bass answer, or shorten one of them.',
@@ -197,6 +215,10 @@ export const BEAT_LESSONS: BeatLesson[] = [
   },
   {
     id: 'ambient',
+    open: [
+      { preset: 'slow-pulse', label: 'Slow pulse' },
+      { preset: 'drift', label: 'Drift' },
+    ],
     title: 'Ambient and texture',
     body: [
       'Ambient music swaps rhythm for texture. Instead of a grid of drums you build layers: a long pad, a quiet field recording, a slow filter. Nothing needs to hit hard, and drums can be absent or very sparse.',
@@ -225,6 +247,11 @@ export const BEAT_LESSONS: BeatLesson[] = [
   },
   {
     id: 'experimental',
+    open: [
+      { preset: 'stumble', label: '3+3+4+3+3' },
+      { preset: 'five', label: 'Five steps' },
+      { preset: 'seven', label: 'Seven steps' },
+    ],
     title: 'Experimental: bend the rules',
     body: [
       'Once the normal grid feels easy, you can break it on purpose. Common tools: odd loop lengths (5 or 7 steps in a bar of 16), polyrhythms (3 against 4), distortion and noise, resampling your own sounds, and silence.',
