@@ -1,5 +1,5 @@
 import { usePersistedState } from '@/features/persist'
-import { usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
+import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
 import { Keyboard } from '@/features/practice/Keyboard'
 import {
   buttonClass,
@@ -22,7 +22,7 @@ import {
 } from '@/features/theory/chords'
 import { useLazyStableRef } from '@/hooks'
 import clsx from 'clsx'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { JamEngine } from './engine'
 
 type Settings = {
@@ -47,6 +47,10 @@ export default function JamPage() {
     click: true,
     labels: false,
   })
+  const [jamPracticeSeconds, setJamPracticeSeconds] = usePersistedState<number>(
+    'jamPracticeSeconds',
+    0,
+  )
   usePianoSound()
   useReleaseOnUnmount()
   const engine = useLazyStableRef(() => new JamEngine())
@@ -62,14 +66,28 @@ export default function JamPage() {
     bar: number
     barsTotal: number
   } | null>(null)
+  const startedAt = useRef<number | null>(null)
+  const playedNotes = useRef(0)
+
+  useNoteEvents((event) => {
+    if (event.type === 'down' && startedAt.current !== null) playedNotes.current++
+  })
 
   const start = () => {
+    startedAt.current = Date.now()
+    playedNotes.current = 0
     engine.clickEnabled = settings.click
     engine.start({ chords, bpm: settings.bpm, onBeat: setPos })
     setRunning(true)
   }
   const stop = () => {
     engine.stop()
+    if (startedAt.current !== null && playedNotes.current > 0) {
+      const seconds = Math.floor((Date.now() - startedAt.current) / 1000)
+      setJamPracticeSeconds(jamPracticeSeconds + seconds)
+    }
+    startedAt.current = null
+    playedNotes.current = 0
     setRunning(false)
     setPos(null)
   }

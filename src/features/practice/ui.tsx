@@ -1,12 +1,15 @@
 import { AppBar } from '@/components'
+import { usePersistedState } from '@/features/persist'
+import { LESSONS } from '@/pages/learn/lessons'
+import { isStepDone, openStartSong, START_STEPS } from '@/pages/start/progress'
 import clsx from 'clsx'
 import { PropsWithChildren, ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { LEARN_TABS } from './tabs'
 
 /** Page frame shared by Read music, Chords, Scales and Jam. */
 export function PracticeShell({ children }: PropsWithChildren) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   return (
     <div className="flex min-h-screen flex-col bg-gray-100 text-gray-900">
       <AppBar />
@@ -32,10 +35,112 @@ export function PracticeShell({ children }: PropsWithChildren) {
           })}
         </div>
       </div>
-      <div className="mx-auto flex w-full max-w-(--breakpoint-lg) grow flex-col gap-6 p-4 md:p-8">
-        {children}
+      <div className="mx-auto flex w-full max-w-(--breakpoint-lg) grow flex-col gap-4 p-4 md:flex-row md:gap-6 md:p-8">
+        <StartProgressSidebar pathname={pathname} search={search} />
+        <main className="flex min-w-0 grow flex-col gap-6">{children}</main>
       </div>
     </div>
+  )
+}
+
+function StartProgressSidebar({ pathname, search }: { pathname: string; search: string }) {
+  const navigate = useNavigate()
+  const [open, setOpen] = usePersistedState<boolean>('learnSidebarOpen', true)
+  const [done] = usePersistedState<string[]>('startDone', [])
+  const [undone] = usePersistedState<string[]>('startUndone', [])
+  const [handsPassed] = usePersistedState<string[]>('handsPassed', [])
+  const [handsPassedVersion] = usePersistedState<number>('handsPassedVersion', 0)
+  const [rhythmPassed] = usePersistedState<string[]>('rhythmPassed', [])
+  const [songCompletions] = usePersistedState<string[]>('songCompletions', [])
+  const [learnCompleted] = usePersistedState<string[]>('learnCompleted', [])
+  const [chordsCorrect] = usePersistedState<number>('chordsCorrect', 0)
+  const [scalesCompleted] = usePersistedState<string[]>('scalesCompleted', [])
+  const [jamPracticeSeconds] = usePersistedState<number>('jamPracticeSeconds', 0)
+  const [quizStats] = usePersistedState<Record<string, { right: number; total: number }>>(
+    'quizStats',
+    {},
+  )
+  const progress = {
+    handsPassed,
+    handsPassedVersion,
+    rhythmPassed,
+    songCompletions,
+    learnCompleted,
+    chordsCorrect,
+    scalesCompleted,
+    jamPracticeSeconds,
+    quizStats,
+  }
+  const finishedCount = START_STEPS.filter((step) =>
+    isStepDone(step.id, progress, LESSONS.length, done, undone),
+  ).length
+  const currentSong = new URLSearchParams(search).get('id')
+  const songId = currentSong
+
+  return (
+    <aside className="w-full shrink-0 md:w-64">
+      <div className="rounded-xl bg-white p-4 shadow-sm">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="start-progress-steps"
+          onClick={() => setOpen(!open)}
+          className="flex w-full items-center justify-between gap-3 text-left"
+        >
+          <span>
+            <span className="block font-semibold">Start here</span>
+            <span className="text-sm text-gray-600">
+              {finishedCount} of {START_STEPS.length} steps
+            </span>
+          </span>
+          <span aria-hidden="true">{open ? '−' : '+'}</span>
+        </button>
+        <nav
+          id="start-progress-steps"
+          aria-label="Start here steps"
+          className="mt-3"
+          hidden={!open}
+        >
+          <ol className="flex flex-col gap-1">
+            {START_STEPS.map((step, index) => {
+              const isDone = isStepDone(step.id, progress, LESSONS.length, done, undone)
+              const isCurrent = step.to === pathname || (step.song != null && songId === step.song)
+              const to = step.to ?? `/play?source=builtin&id=${encodeURIComponent(step.song ?? '')}`
+              return (
+                <li key={step.id}>
+                  <Link
+                    to={to}
+                    aria-current={isCurrent ? 'step' : undefined}
+                    onClick={(event) => {
+                      if (!step.song) return
+                      event.preventDefault()
+                      openStartSong(step.song, navigate)
+                    }}
+                    className={clsx(
+                      'flex items-center gap-2 rounded-lg px-2 py-2 text-sm no-underline',
+                      isCurrent
+                        ? 'bg-violet-100 font-semibold text-violet-900 ring-1 ring-violet-500'
+                        : 'text-gray-700 hover:bg-violet-50',
+                    )}
+                  >
+                    <span
+                      className={clsx(
+                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                        isDone ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-700',
+                      )}
+                      aria-hidden="true"
+                    >
+                      {isDone ? '✓' : index + 1}
+                    </span>
+                    <span className="min-w-0">{step.title}</span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
+      </div>
+    </aside>
   )
 }
 

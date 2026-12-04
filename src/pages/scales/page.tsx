@@ -35,6 +35,7 @@ export default function ScalesPage() {
     direction: 'up',
     labels: false,
   })
+  const [completedScales, setCompletedScales] = usePersistedState<string[]>('scalesCompleted', [])
   usePianoSound()
   useReleaseOnUnmount()
 
@@ -51,8 +52,9 @@ export default function ScalesPage() {
   const [finishedMs, setFinishedMs] = useState<number | null>(null)
   const [runs, setRuns] = useState(0)
 
-  const stateRef = useRef({ step, sequencePcs, finishedMs })
-  stateRef.current = { step, sequencePcs, finishedMs }
+  const completionId = `${settings.rootPc}:${settings.scale}:${settings.direction}`
+  const stateRef = useRef({ step, sequencePcs, finishedMs, completionId, completedScales })
+  stateRef.current = { step, sequencePcs, finishedMs, completionId, completedScales }
 
   const restart = () => {
     setStep(0)
@@ -65,7 +67,7 @@ export default function ScalesPage() {
 
   useNoteEvents((e) => {
     if (e.type !== 'down') return
-    const { step, sequencePcs, finishedMs } = stateRef.current
+    const { step, sequencePcs, finishedMs, completionId, completedScales } = stateRef.current
     if (finishedMs !== null) return
     const expected = sequencePcs[step]
     if (e.note % 12 === expected) {
@@ -77,6 +79,9 @@ export default function ScalesPage() {
         setStep(step + 1)
         setFinishedMs(now - started)
         setRuns((r) => r + 1)
+        if (!completedScales.includes(completionId)) {
+          setCompletedScales([...completedScales, completionId])
+        }
       } else {
         setStep(step + 1)
       }

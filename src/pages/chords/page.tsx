@@ -73,6 +73,7 @@ export default function ChordsPage() {
     showNotes: true,
     labels: false,
   })
+  const [savedCorrect, setSavedCorrect] = usePersistedState<number>('chordsCorrect', 0)
   const synth = usePianoSound()
   useReleaseOnUnmount()
 
@@ -135,6 +136,7 @@ export default function ChordsPage() {
 
     setTotal((t) => t + 1)
     if (samePcs && bassOk) {
+      setSavedCorrect(savedCorrect + 1)
       lockedRef.current = true
       setCorrect((c) => c + 1)
       setStreak((s) => s + 1)
@@ -153,7 +155,7 @@ export default function ChordsPage() {
         setFeedback({ kind: 'wrong', message: `You played ${played.join(' ')}. Try again.` })
       }
     }
-  }, [nextQuestion])
+  }, [nextQuestion, savedCorrect, setSavedCorrect])
 
   useNoteEvents((e) => {
     if (e.type !== 'down' || lockedRef.current) return
