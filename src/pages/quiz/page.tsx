@@ -229,7 +229,9 @@ function Asking(props: {
     const avg = (t[t.length - 1] - t[0]) / (t.length - 1)
     const tapped = Math.round(60000 / avg)
     const ok = Math.abs(tapped - answer.bpm) / answer.bpm <= TAP_TOLERANCE
-    setPlayed(`You tapped about ${tapped} BPM.`)
+    const diff = tapped - answer.bpm
+    const off = diff ? `${Math.abs(diff)} BPM too ${diff > 0 ? 'fast' : 'slow'}` : 'spot on'
+    setPlayed(`You tapped about ${tapped} BPM: ${off}.`)
     resolve(ok)
   }
   useEffect(() => {

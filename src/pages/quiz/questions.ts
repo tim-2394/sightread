@@ -382,7 +382,7 @@ function tapTempoQuestion(rng: Rng): Question {
     prompt: 'Listen to the beat, then tap 5 times at the same speed',
     visual: { kind: 'clicks', bpm },
     answer: { type: 'tap', bpm },
-    explanation: `The beat was ${bpm} BPM. Within about 12% counts as right.`,
+    explanation: `The beat was ${bpm} BPM.`,
   }
 }
 
