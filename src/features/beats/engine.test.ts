@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { cutEnvelope, DrumMachine, Envelope, envelopeLevel, GainParamLike } from './engine'
+import {
+  cutEnvelope,
+  DrumMachine,
+  ENV_FLOOR,
+  Envelope,
+  envelopeLevel,
+  GainParamLike,
+} from './engine'
 
 type Ev =
   | { kind: 'set'; time: number; value: number }
@@ -33,13 +40,29 @@ class FakeParam implements GainParamLike {
     withHold: boolean,
   ) {
     if (withHold) {
-      this.cancelAndHoldAtTime = (t: number) => {
-        // Same audible result as the spec's hold: the curve keeps its value at t and nothing after it.
-        const v = this.valueAt(t)
-        this.cancelScheduledValues(t)
-        this.setValueAtTime(v, t)
-      }
+      this.cancelAndHoldAtTime = (t: number) => this.cancelAndHold(t)
     }
+  }
+
+  /**
+   * Spec behavior for the cases used here: a ramp in progress at t is cut short at t and holds
+   * its value there, so the audible curve up to t is unchanged. Later events are dropped.
+   */
+  private cancelAndHold(t: number) {
+    const v = this.valueAt(t)
+    const sorted = [...this.events].sort((a, b) => a.time - b.time)
+    const kept: Ev[] = []
+    let prev = -Infinity
+    let truncated = false
+    for (const e of sorted) {
+      if (e.time < t) kept.push(e)
+      else if (e.kind === 'exp' && prev < t && !truncated) {
+        kept.push({ kind: 'exp', time: t, value: v })
+        truncated = true
+      }
+      prev = e.time
+    }
+    this.events = kept
   }
 
   setValueAtTime(value: number, time: number) {
@@ -180,32 +203,57 @@ describe('envelopeLevel', () => {
   })
 })
 
+/** Largest gap between the param and an expected curve over [from, to]. */
+function maxGap(
+  param: FakeParam,
+  expected: (t: number) => number,
+  from: number,
+  to: number,
+  step = 0.001,
+) {
+  let gap = 0
+  for (let t = from; t < to - 1e-9; t += step)
+    gap = Math.max(gap, Math.abs(param.valueAt(t) - expected(t)))
+  return gap
+}
+
 describe('cutEnvelope', () => {
+  const env: Envelope = { peak: PEAK, start: 0, decay: DECAY }
+  const original = (t: number) => envelopeLevel(env, t)
+
   for (const withHold of [true, false]) {
     const label = withHold ? 'with cancelAndHoldAtTime' : 'fallback without cancelAndHoldAtTime'
 
-    test(`holds the decayed level at the cut, not the peak (${label})`, () => {
-      const env: Envelope = { peak: PEAK, start: 0, decay: DECAY }
-      const param = new FakeParam(1, withHold)
-      param.setValueAtTime(PEAK, 0)
-      param.exponentialRampToValueAtTime(0.001, DECAY)
+    // The cut is scheduled at `now`, while t (the cut time) is still ahead on the audio clock.
+    for (const [now, t] of [
+      [0.2, 0.5],
+      [1.0, 1.4], // exactly at the decay end
+      [1.5, 1.6], // after the decay end
+    ] as const) {
+      test(`follows the original decay from the call up to t, then fades (cut ${t}s, ${label})`, () => {
+        const param = new FakeParam(1, withHold)
+        param.setValueAtTime(PEAK, env.start)
+        param.exponentialRampToValueAtTime(ENV_FLOOR, env.start + DECAY)
 
-      cutEnvelope(param, env, 0.5)
+        // Sampling starts at `now`, after the scheduling call and before t.
+        expect(maxGap(param, original, now, t)).toBeLessThan(1e-9)
 
-      const level = envelopeLevel(env, 0.5)
-      expect(level).toBeLessThan(PEAK / 5)
-      expect(param.valueAt(0.5)).toBeCloseTo(level, 9)
-      // Nothing after the cut rises back above the level it was cut at.
-      expect(maxOver(param, 0.5, 0.7)).toBeLessThanOrEqual(level + 1e-9)
-    })
+        cutEnvelope(param, env, t)
+
+        expect(maxGap(param, original, now, t)).toBeLessThan(1e-9)
+        expect(param.valueAt(t)).toBeCloseTo(envelopeLevel(env, t), 9)
+        // After the cut nothing rises back above the level it was cut at.
+        expect(maxOver(param, t, t + 0.2)).toBeLessThanOrEqual(envelopeLevel(env, t) + 1e-9)
+      })
+    }
 
     test(`a note that has not started yet is zeroed (${label})`, () => {
-      const env: Envelope = { peak: PEAK, start: 0.5, decay: DECAY }
+      const late: Envelope = { peak: PEAK, start: 0.5, decay: DECAY }
       const param = new FakeParam(1, withHold)
-      param.setValueAtTime(PEAK, 0.5)
-      param.exponentialRampToValueAtTime(0.001, 0.5 + DECAY)
+      param.setValueAtTime(PEAK, late.start)
+      param.exponentialRampToValueAtTime(ENV_FLOOR, late.start + DECAY)
 
-      cutEnvelope(param, env, 0.2)
+      cutEnvelope(param, late, 0.2)
 
       expect(maxOver(param, 0.2, 2)).toBe(0)
     })
@@ -219,18 +267,21 @@ describe('DrumMachine bass cut', () => {
     test(`an 808 is not heard again when the next one starts (${label})`, () => {
       const ctx = installFakeAudio(withHold)
       const machine = new DrumMachine()
+      const firstEnv: Envelope = { peak: PEAK, start: 0.005, decay: DECAY }
 
       ctx.currentTime = 0
       machine.audition('bass', { velocity: 127, bassNote: 29 })
       const first = ctx.gains[ctx.gains.length - 1].gain
       const firstOsc = ctx.oscillators[ctx.oscillators.length - 1]
 
-      // Second hit lands while the first is still decaying (1.4 s decay, lookahead-style time).
+      // Second hit is scheduled at 0.5 s, while the first is still decaying; its start is 0.505 s.
       ctx.currentTime = 0.5
       machine.audition('bass', { velocity: 127, bassNote: 29 })
 
       const cutAt = 0.505
-      const level = envelopeLevel({ peak: PEAK, start: 0.005, decay: DECAY }, cutAt)
+      const level = envelopeLevel(firstEnv, cutAt)
+      // Between the call and the cut the first note keeps its original decay (no jump back up).
+      expect(maxGap(first, (t) => envelopeLevel(firstEnv, t), 0.5, cutAt)).toBeLessThan(1e-9)
       expect(first.valueAt(cutAt)).toBeCloseTo(level, 9)
       expect(maxOver(first, cutAt, 0.7)).toBeLessThanOrEqual(level + 1e-9)
       expect(firstOsc.stopAt).toBeCloseTo(cutAt + 0.1, 9)
@@ -239,6 +290,7 @@ describe('DrumMachine bass cut', () => {
     test(`stop() cuts the sounding 808 and stops its oscillator (${label})`, () => {
       const ctx = installFakeAudio(withHold)
       const machine = new DrumMachine()
+      const secondEnv: Envelope = { peak: PEAK, start: 0.505, decay: DECAY }
 
       ctx.currentTime = 0
       machine.audition('bass', { velocity: 127, bassNote: 29 })
@@ -250,7 +302,8 @@ describe('DrumMachine bass cut', () => {
       ctx.currentTime = 0.6
       machine.stop()
 
-      const level = envelopeLevel({ peak: PEAK, start: 0.505, decay: DECAY }, 0.6)
+      const level = envelopeLevel(secondEnv, 0.6)
+      expect(maxGap(second, (t) => envelopeLevel(secondEnv, t), 0.505, 0.6)).toBeLessThan(1e-9)
       expect(second.valueAt(0.6)).toBeCloseTo(level, 9)
       expect(maxOver(second, 0.6, 0.8)).toBeLessThanOrEqual(level + 1e-9)
       expect(secondOsc.stopAt).toBeCloseTo(0.7, 9)

@@ -3,7 +3,7 @@ import { nearestStep, noteFrequency, Pattern, TrackId, TRACKS, velocityOf } from
 const LOOKAHEAD_S = 0.12
 const TICK_MS = 25
 /** Exponential ramps cannot reach zero, so decays end at this level. */
-const ENV_FLOOR = 0.001
+export const ENV_FLOOR = 0.001
 const BASS_DECAY_S = 1.4
 const BASS_FADE_TC = 0.01
 const BASS_FADE_TAIL_S = 0.1
@@ -25,6 +25,7 @@ export function envelopeLevel(env: Envelope, t: number): number {
 export interface GainParamLike {
   setValueAtTime(value: number, time: number): unknown
   setTargetAtTime(target: number, time: number, timeConstant: number): unknown
+  exponentialRampToValueAtTime(value: number, time: number): unknown
   cancelScheduledValues(time: number): unknown
   /** Missing in Firefox, so callers must not assume it exists. */
   cancelAndHoldAtTime?(time: number): unknown
@@ -33,10 +34,11 @@ export interface GainParamLike {
 /**
  * Cut an envelope at time t and fade it out from there.
  *
- * Scheduled events at or after t are removed, which also removes the ramp that is still
- * decaying. Without a hold, the gain would fall back to the last set value (the peak) and
- * the note would sound again. So the level reached at t is pinned before the fade starts.
- * A note that has not started by t is zeroed, so it never sounds.
+ * t is usually in the future (lookahead), so the audible curve must match the original decay
+ * all the way up to t. Cancelling at t removes the ramp's end event (it lies after t), which
+ * would leave the gain at the peak from the start of the note until t. So the ramp is rebuilt
+ * shortened to end at t: the peak event at the note start is kept, and a new exponential ramp
+ * from it ends at the level reached at t. A note that has not started by t is zeroed.
  */
 export function cutEnvelope(param: GainParamLike, env: Envelope, t: number) {
   if (t <= env.start) {
@@ -45,10 +47,14 @@ export function cutEnvelope(param: GainParamLike, env: Envelope, t: number) {
     return
   }
   if (param.cancelAndHoldAtTime) {
+    // Holds the ramp in progress at t and drops what follows it.
     param.cancelAndHoldAtTime(t)
+  } else if (t > env.start + env.decay) {
+    // The ramp already reaches its floor before t, so it ends before the cut. Cancelling at t keeps it.
+    param.cancelScheduledValues(t)
   } else {
     param.cancelScheduledValues(t)
-    param.setValueAtTime(envelopeLevel(env, t), t)
+    param.exponentialRampToValueAtTime(envelopeLevel(env, t), t)
   }
   param.setTargetAtTime(0, t, BASS_FADE_TC)
 }
