@@ -6,9 +6,11 @@ import { getOctave } from '../theory'
 async function parseMidiJsSoundfont(text: string): Promise<{ [key: string]: AudioBuffer }> {
   var begin = text.indexOf('MIDI.Soundfont.')
   if (begin < 0) throw Error('Invalid MIDI.js Soundfont format:')
-  begin = text.indexOf('=', begin) + 2
-  var end = text.lastIndexOf(',')
-  let json: { [key: string]: string } = JSON.parse(text.slice(begin, end) + '}')
+  begin = text.indexOf('{', begin)
+  // Take everything up to the closing brace. Older files had a trailing comma before it,
+  // which JSON doesn't allow, so drop it if present.
+  const end = text.lastIndexOf('}') + 1
+  let json: { [key: string]: string } = JSON.parse(text.slice(begin, end).replace(/,\s*}$/, '}'))
 
   const audioBufferPromises = Object.entries(json).map(async ([key, dataUri]) => {
     const base64 = dataUri.slice(dataUri.indexOf(',') + 1)
