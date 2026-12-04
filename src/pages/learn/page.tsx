@@ -1,5 +1,6 @@
 import midiState from '@/features/midi'
 import { usePersistedState } from '@/features/persist'
+import { LevelOverview } from '@/features/practice/LevelOverview'
 import { PracticeShell } from '@/features/practice/ui'
 import { getSynthStub } from '@/features/synth'
 import { useLazyStableRef } from '@/hooks'
@@ -42,39 +43,17 @@ export default function LearnPage() {
   return (
     <PracticeShell>
       <div className="flex flex-col gap-6 md:flex-row">
-        <nav className="shrink-0 md:w-64">
+        <aside className="shrink-0 md:w-64">
           <h1 className="mb-1 text-2xl font-semibold">Learn to read music</h1>
-          <p className="mb-4 text-sm text-gray-600">
-            {completed.length} of {LESSONS.length} lessons done
-          </p>
-          <ol className="flex flex-col gap-1">
-            {LESSONS.map((l, i) => (
-              <li key={l.id}>
-                <button
-                  onClick={() => setLessonId(l.id)}
-                  className={clsx(
-                    'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition',
-                    l.id === lesson.id ? 'bg-violet-600 text-white' : 'bg-white hover:bg-violet-50',
-                  )}
-                >
-                  <span
-                    className={clsx(
-                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                      completed.includes(l.id)
-                        ? 'bg-green-500 text-white'
-                        : l.id === lesson.id
-                          ? 'bg-white/25'
-                          : 'bg-gray-200',
-                    )}
-                  >
-                    {completed.includes(l.id) ? '✓' : i + 1}
-                  </span>
-                  {l.title}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
+          <LevelOverview
+            ariaLabel="Read music lessons"
+            itemLabel="lessons"
+            items={LESSONS}
+            activeId={lesson.id}
+            passedIds={completed}
+            onSelect={setLessonId}
+          />
+        </aside>
 
         <main className="min-w-0 grow">
           <LessonView

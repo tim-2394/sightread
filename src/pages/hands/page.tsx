@@ -1,15 +1,8 @@
 import { usePersistedState } from '@/features/persist'
 import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
 import { Keyboard } from '@/features/practice/Keyboard'
-import {
-  buttonClass,
-  Field,
-  ghostButtonClass,
-  Panel,
-  PracticeShell,
-  selectClass,
-  Stats,
-} from '@/features/practice/ui'
+import { LevelOverview } from '@/features/practice/LevelOverview'
+import { buttonClass, ghostButtonClass, Panel, PracticeShell, Stats } from '@/features/practice/ui'
 import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
@@ -17,16 +10,13 @@ import {
   firstUnpassed,
   FROM,
   GOAL,
-  levelFor,
   levelPlacements,
   LEVELS,
   nextTarget,
   PROGRESS_VERSION,
   readProgress,
   TO,
-  type Hand,
   type Level,
-  type Mode,
 } from './levels'
 
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -147,56 +137,18 @@ export default function HandsPage() {
           in a row: one finger per key, with no jumping around. This is the{' '}
           <b>five-finger position</b>, and almost every beginner song starts here.
         </p>
-        <div className="mb-4 flex flex-wrap gap-2">
-          {LEVELS.map((l, i) => (
-            <button
-              key={l.id}
-              onClick={() => goTo(l)}
-              className={clsx(
-                'rounded-lg border px-3 py-1.5 text-sm transition',
-                l.id === level.id
-                  ? 'border-violet-600 bg-violet-600 text-white'
-                  : passed.includes(l.id)
-                    ? 'border-green-600 bg-green-50 text-green-800'
-                    : 'border-gray-300 bg-white text-gray-700 hover:border-violet-500',
-              )}
-            >
-              {passed.includes(l.id) ? '✓' : i + 1} {l.name}
-            </button>
-          ))}
-        </div>
-        <div className="mb-4 flex flex-wrap items-end gap-4">
-          <Field label="Practice">
-            <select
-              className={selectClass}
-              value={mode}
-              onChange={(e) => goTo(levelFor(e.target.value as Mode, hand, showHelp))}
-            >
-              <option value="fingers">Five-finger position</option>
-              <option value="find">Find the key</option>
-            </select>
-          </Field>
-          {mode === 'fingers' && (
-            <Field label="Hand">
-              <select
-                className={selectClass}
-                value={hand}
-                onChange={(e) => goTo(levelFor(mode, e.target.value as Hand, showHelp))}
-              >
-                <option value="right">Right hand (C4 to G4)</option>
-                <option value="left">Left hand (C3 to G3)</option>
-                <option value="both">Both hands</option>
-              </select>
-            </Field>
-          )}
-          <label className="flex items-center gap-2 pb-2 text-sm text-gray-700">
-            <input
-              type="checkbox"
-              checked={showHelp}
-              onChange={(e) => goTo(levelFor(mode, hand, e.target.checked))}
-            />
-            {mode === 'fingers' ? 'Show finger numbers' : 'Show the key'}
-          </label>
+        <div className="mb-4">
+          <LevelOverview
+            ariaLabel="Keys and fingers levels"
+            itemLabel="levels"
+            items={LEVELS.map((item) => ({ id: item.id, title: item.name }))}
+            activeId={level.id}
+            passedIds={passed}
+            onSelect={(id) => {
+              const selected = LEVELS.find((item) => item.id === id)
+              if (selected) goTo(selected)
+            }}
+          />
         </div>
 
         <div

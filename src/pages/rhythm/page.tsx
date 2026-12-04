@@ -1,14 +1,8 @@
 import midiState from '@/features/midi'
 import { usePersistedState } from '@/features/persist'
 import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
-import {
-  buttonClass,
-  Field,
-  ghostButtonClass,
-  Panel,
-  PracticeShell,
-  selectClass,
-} from '@/features/practice/ui'
+import { LevelOverview } from '@/features/practice/LevelOverview'
+import { buttonClass, Field, ghostButtonClass, Panel, PracticeShell } from '@/features/practice/ui'
 import { getSynthStub } from '@/features/synth'
 import { useLazyStableRef } from '@/hooks'
 import clsx from 'clsx'
@@ -253,25 +247,22 @@ export default function RhythmPage() {
           shown length, then let go during each rest. Use <b>Space</b>, the big button, or any piano
           key. You get 4 beats of count-in, then {BARS} bars.
         </p>
+        <div className="mb-4">
+          <LevelOverview
+            ariaLabel="Rhythm patterns"
+            itemLabel="patterns"
+            items={PATTERNS.map((p) => ({ id: p.id, title: p.name }))}
+            activeId={pattern.id}
+            passedIds={passed}
+            disabled={running}
+            onSelect={(id) => {
+              if (id === pattern.id) return
+              setSettings({ ...settings, patternId: id })
+              setResults(null)
+            }}
+          />
+        </div>
         <div className="mb-4 flex flex-wrap items-end gap-4">
-          <Field label="Pattern">
-            <select
-              className={selectClass}
-              value={pattern.id}
-              disabled={running}
-              onChange={(e) => {
-                setSettings({ ...settings, patternId: e.target.value })
-                setResults(null)
-              }}
-            >
-              {PATTERNS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {passed.includes(p.id) ? '✓ ' : ''}
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </Field>
           <Field label={`Tempo: ${settings.bpm} BPM`}>
             <input
               type="range"
