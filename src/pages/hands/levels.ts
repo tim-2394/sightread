@@ -64,13 +64,18 @@ function fiveFingerPosition(hand: SingleHand): Placement[] {
   }))
 }
 
+/** Full hand position for a placement illustration, even in three-finger levels. */
+export function handPositionPlacements(hand: Hand): Placement[] {
+  const hands: SingleHand[] = hand === 'both' ? ['left', 'right'] : [hand]
+  return hands.flatMap(fiveFingerPosition)
+}
+
 /** Keys to show and press in a fingers level. Empty for find levels. */
 export function levelPlacements(level: Level): Placement[] {
   if (level.mode !== 'fingers') return []
-  const hands: SingleHand[] = level.hand === 'both' ? ['right', 'left'] : [level.hand]
-  return hands
-    .flatMap(fiveFingerPosition)
-    .filter((p) => !level.fingers || level.fingers.includes(p.finger))
+  return handPositionPlacements(level.hand).filter(
+    (p) => !level.fingers || level.fingers.includes(p.finger),
+  )
 }
 
 const WHITE_KEYS = Array.from({ length: TO - FROM + 1 }, (_, i) => FROM + i).filter(

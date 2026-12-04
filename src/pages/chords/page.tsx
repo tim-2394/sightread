@@ -1,4 +1,7 @@
 import { usePersistedState } from '@/features/persist'
+import { chordFingering } from '@/features/practice/chordFingering'
+import { HandPlacement } from '@/features/practice/HandPlacement'
+import type { FingerPlacement, PianoHand } from '@/features/practice/handPlacementGeometry'
 import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
 import { Keyboard } from '@/features/practice/Keyboard'
 import {
@@ -74,6 +77,8 @@ export default function ChordsPage() {
     labels: false,
   })
   const [savedCorrect, setSavedCorrect] = usePersistedState<number>('chordsCorrect', 0)
+  const [showHandPlacement, setShowHandPlacement] = useState(false)
+  const [hand, setHand] = useState<PianoHand>('right')
   const synth = usePianoSound()
   useReleaseOnUnmount()
 
@@ -169,6 +174,17 @@ export default function ChordsPage() {
   const target = chordMidi(question.root, question.quality, question.inversion)
   const tones = chordTones(question.root, question.quality)
   const revealed = settings.showNotes || attempts >= 2 || feedback?.kind === 'revealed'
+  const showHandPlacementNow = showHandPlacement && (revealed || feedback?.kind === 'correct')
+  const chordFingerNumbers = chordFingering(
+    chordSize(question.quality) as 3 | 4,
+    question.inversion,
+    hand,
+  )
+  const chordPlacement: FingerPlacement[] = target.map((note, index) => ({
+    note,
+    finger: chordFingerNumbers[index],
+    hand,
+  }))
   const highlights = new Map<number, string>()
   if (revealed || feedback?.kind === 'correct') {
     target.forEach((n) => highlights.set(n, TARGET_COLOR))
@@ -251,6 +267,31 @@ export default function ChordsPage() {
           <label className="flex items-center gap-2 pb-2 text-sm text-gray-600">
             <input
               type="checkbox"
+              checked={showHandPlacement}
+              onChange={(e) => setShowHandPlacement(e.target.checked)}
+            />
+            Show hand placement
+          </label>
+          {showHandPlacement && (
+            <Field label="Hand">
+              <select
+                className={selectClass}
+                value={hand}
+                onChange={(e) => setHand(e.target.value as PianoHand)}
+              >
+                <option value="right">Right hand</option>
+                <option value="left">Left hand</option>
+              </select>
+            </Field>
+          )}
+          {showHandPlacement && !revealed && feedback?.kind !== 'correct' && (
+            <span className="pb-2 text-sm text-gray-500">
+              Hand placement appears after the chord is revealed.
+            </span>
+          )}
+          <label className="flex items-center gap-2 pb-2 text-sm text-gray-600">
+            <input
+              type="checkbox"
               checked={settings.labels}
               onChange={(e) => updateSettings({ labels: e.target.checked })}
             />
@@ -279,7 +320,13 @@ export default function ChordsPage() {
         </div>
 
         <div className="mx-auto mt-2 max-w-3xl">
-          <Keyboard from={FROM} to={TO} highlights={highlights} labels={settings.labels} />
+          {showHandPlacementNow ? (
+            <HandPlacement from={FROM} to={TO} placements={chordPlacement}>
+              <Keyboard from={FROM} to={TO} highlights={highlights} labels={settings.labels} />
+            </HandPlacement>
+          ) : (
+            <Keyboard from={FROM} to={TO} highlights={highlights} labels={settings.labels} />
+          )}
         </div>
 
         <div className="mt-3 flex min-h-12 flex-wrap items-center gap-3">

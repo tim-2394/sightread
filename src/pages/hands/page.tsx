@@ -1,4 +1,5 @@
 import { usePersistedState } from '@/features/persist'
+import { HandPlacement } from '@/features/practice/HandPlacement'
 import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
 import { Keyboard } from '@/features/practice/Keyboard'
 import { LevelOverview } from '@/features/practice/LevelOverview'
@@ -10,6 +11,7 @@ import {
   firstUnpassed,
   FROM,
   GOAL,
+  handPositionPlacements,
   levelPlacements,
   LEVELS,
   nextTarget,
@@ -36,10 +38,16 @@ export default function HandsPage() {
   )
   const passed = progress.passed
   const [levelId, setLevelId] = useState(() => firstUnpassed(passed).id)
+  const [showPlacementStep, setShowPlacementStep] = useState(true)
+  const [showPlacementOverlay, setShowPlacementOverlay] = usePersistedState(
+    'handsPlacementOverlay',
+    true,
+  )
   const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0]
   const { mode, hand, help: showHelp } = level
 
   const placements = useMemo(() => levelPlacements(level), [level])
+  const handPosition = useMemo(() => handPositionPlacements(hand), [hand])
   const pick = () => nextTarget(level)
 
   const [target, setTarget] = useState<number>(() => 60)
@@ -78,6 +86,7 @@ export default function HandsPage() {
 
   function goTo(l: Level) {
     setLevelId(l.id)
+    setShowPlacementStep(true)
     setStreak(0)
     setFeedback(null)
   }
@@ -94,7 +103,7 @@ export default function HandsPage() {
   }
 
   useNoteEvents((e) => {
-    if (e.type !== 'down') return
+    if (showPlacementStep || e.type !== 'down') return
     if (e.note === target) {
       setStreak((s) => {
         const n = s + 1
@@ -128,6 +137,16 @@ export default function HandsPage() {
     if (mode === 'find' && showHelp) m.set(target, '#bbf7d0')
     return m
   }, [mode, placements, showHelp, target])
+  const keyboard = (
+    <Keyboard
+      from={FROM}
+      to={TO}
+      highlights={highlights}
+      badges={showPlacementOverlay ? undefined : badges}
+      flash={flash}
+      labels
+    />
+  )
 
   return (
     <PracticeShell>
@@ -154,80 +173,115 @@ export default function HandsPage() {
               keys in a row: one finger per key, with no jumping around. This is the{' '}
               <b>five-finger position</b>, and almost every beginner song starts here.
             </p>
-            <div
-              className={clsx(
-                'mb-4 rounded-lg p-4 text-center',
-                wrong ? 'bg-red-100 text-red-900' : 'bg-violet-50 text-gray-700',
-              )}
-            >
-              <div className="text-sm">Press</div>
-              <div className={clsx('text-4xl font-bold', !wrong && 'text-violet-800')}>
-                {noteName(target)}
-              </div>
-              {mode === 'fingers' && placement && (
-                <div>
-                  with finger <b>{placement.finger}</b> ({FINGER_NAMES[placement.finger]},{' '}
-                  {placement.hand} hand)
-                </div>
-              )}
-              <div
-                aria-live="polite"
-                className={clsx('mt-1 min-h-7 text-lg font-bold', feedback?.ok && 'text-green-700')}
-              >
-                {feedback?.text}
-              </div>
-            </div>
-
-            {streak >= GOAL && (
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-green-100 p-3 font-medium text-green-800">
-                <span>
-                  Level {levelIndex + 1} passed: {GOAL} in a row.
-                </span>
-                {nextLevel ? (
-                  <button className={buttonClass} onClick={() => goTo(nextLevel)}>
-                    Next: {nextLevel.name}
-                  </button>
-                ) : (
-                  <Link className={clsx(buttonClass, 'no-underline')} to="/rhythm">
-                    Next: Rhythm
-                  </Link>
-                )}
-              </div>
-            )}
-
-            <Keyboard
-              from={FROM}
-              to={TO}
-              highlights={highlights}
-              badges={badges}
-              flash={flash}
-              labels
-            />
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <Stats
-                items={[
-                  ['Streak', `${streak}`],
-                  ['Best', `${best}`],
-                  ['Goal', `${GOAL} in a row`],
-                ]}
+            <label className="mb-4 flex items-center gap-2 text-sm text-gray-700">
+              <input
+                type="checkbox"
+                checked={showPlacementOverlay}
+                onChange={(e) => setShowPlacementOverlay(e.target.checked)}
               />
-              <div className="flex gap-2">
-                <button className={ghostButtonClass} onClick={next}>
-                  Skip
-                </button>
-                <button
-                  className={buttonClass}
-                  onClick={() => {
-                    setStreak(0)
-                    setBest(0)
-                    next()
-                  }}
-                >
-                  Restart
-                </button>
+              Keep hand placement visible during drills
+            </label>
+
+            {showPlacementStep ? (
+              <div className="space-y-4">
+                <div className="rounded-lg bg-violet-50 p-4 text-gray-700">
+                  <h2 className="mb-1 text-lg font-semibold text-violet-900">Before you play</h2>
+                  <p>
+                    {hand === 'both'
+                      ? 'Rest both hands over their five-finger positions.'
+                      : `Rest your ${hand} hand over its five-finger position.`}{' '}
+                    Keep the wrist relaxed and let the curved fingertips meet the keys shown below.
+                  </p>
+                </div>
+                <HandPlacement from={FROM} to={TO} placements={handPosition}>
+                  <Keyboard from={FROM} to={TO} labels />
+                </HandPlacement>
+                <div className="flex justify-end">
+                  <button className={buttonClass} onClick={() => setShowPlacementStep(false)}>
+                    Start first drill
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <>
+                <div
+                  className={clsx(
+                    'mb-4 rounded-lg p-4 text-center',
+                    wrong ? 'bg-red-100 text-red-900' : 'bg-violet-50 text-gray-700',
+                  )}
+                >
+                  <div className="text-sm">Press</div>
+                  <div className={clsx('text-4xl font-bold', !wrong && 'text-violet-800')}>
+                    {noteName(target)}
+                  </div>
+                  {mode === 'fingers' && placement && (
+                    <div>
+                      with finger <b>{placement.finger}</b> ({FINGER_NAMES[placement.finger]},{' '}
+                      {placement.hand} hand)
+                    </div>
+                  )}
+                  <div
+                    aria-live="polite"
+                    className={clsx(
+                      'mt-1 min-h-7 text-lg font-bold',
+                      feedback?.ok && 'text-green-700',
+                    )}
+                  >
+                    {feedback?.text}
+                  </div>
+                </div>
+
+                {streak >= GOAL && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-green-100 p-3 font-medium text-green-800">
+                    <span>
+                      Level {levelIndex + 1} passed: {GOAL} in a row.
+                    </span>
+                    {nextLevel ? (
+                      <button className={buttonClass} onClick={() => goTo(nextLevel)}>
+                        Next: {nextLevel.name}
+                      </button>
+                    ) : (
+                      <Link className={clsx(buttonClass, 'no-underline')} to="/rhythm">
+                        Next: Rhythm
+                      </Link>
+                    )}
+                  </div>
+                )}
+
+                {showPlacementOverlay ? (
+                  <HandPlacement from={FROM} to={TO} placements={handPosition}>
+                    {keyboard}
+                  </HandPlacement>
+                ) : (
+                  keyboard
+                )}
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <Stats
+                    items={[
+                      ['Streak', `${streak}`],
+                      ['Best', `${best}`],
+                      ['Goal', `${GOAL} in a row`],
+                    ]}
+                  />
+                  <div className="flex gap-2">
+                    <button className={ghostButtonClass} onClick={next}>
+                      Skip
+                    </button>
+                    <button
+                      className={buttonClass}
+                      onClick={() => {
+                        setStreak(0)
+                        setBest(0)
+                        next()
+                      }}
+                    >
+                      Restart
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </Panel>
           <Panel title="Hand shape">
             <ul className="list-disc space-y-1 pl-5 text-gray-700">

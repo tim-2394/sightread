@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   firstUnpassed,
   FROM,
+  handPositionPlacements,
   levelFor,
   levelPlacements,
   LEVELS,
@@ -67,6 +68,12 @@ describe('level list', () => {
 })
 
 describe('levelPlacements', () => {
+  test('hand illustrations keep the full five-finger position in a three-finger level', () => {
+    expect(
+      handPositionPlacements(LEVELS[indexOf('right-3-help')].hand).map((p) => p.finger),
+    ).toEqual([1, 2, 3, 4, 5])
+  })
+
   test('right hand, three fingers, C4 to E4', () => {
     const p = levelPlacements(LEVELS[indexOf('right-3-help')])
     expect(p.map((x) => [x.note, x.finger])).toEqual([
