@@ -241,13 +241,9 @@ export default function RhythmPage() {
 
   return (
     <PracticeShell>
-      <Panel title="Rhythm: play in time">
-        <p className="mb-4 max-w-prose text-gray-700">
-          Listen to the click, count <b>1 2 3 4</b>, and play each note on time. Hold it for the
-          shown length, then let go during each rest. Use <b>Space</b>, the big button, or any piano
-          key. You get 4 beats of count-in, then {BARS} bars.
-        </p>
-        <div className="mb-4">
+      <div className="flex flex-col gap-6 md:flex-row">
+        <aside className="shrink-0 md:w-64">
+          <h1 className="mb-1 text-2xl font-semibold">Rhythm: play in time</h1>
           <LevelOverview
             ariaLabel="Rhythm patterns"
             itemLabel="patterns"
@@ -261,122 +257,132 @@ export default function RhythmPage() {
               setResults(null)
             }}
           />
-        </div>
-        <div className="mb-4 flex flex-wrap items-end gap-4">
-          <Field label={`Tempo: ${settings.bpm} BPM`}>
-            <input
-              type="range"
-              min={40}
-              max={120}
-              value={settings.bpm}
-              disabled={running}
-              onChange={(e) => setSettings({ ...settings, bpm: Number(e.target.value) })}
-            />
-          </Field>
-          {running ? (
-            <button className={ghostButtonClass} onClick={stop}>
-              Stop
-            </button>
-          ) : (
-            <button className={buttonClass} onClick={start}>
-              Start
-            </button>
-          )}
-        </div>
-        <div className="mb-2 text-center font-mono text-lg text-gray-700">{pattern.hint}</div>
-        <p className="mb-4 text-center text-sm text-gray-600">
-          Goal: get at least 80% of notes within ±180 ms for timing and within the larger of 180 ms
-          or 25% of the note length for holds. Extra presses count against your score.
-        </p>
-        <div className="mb-4 grid grid-cols-4 gap-2">
-          {Array.from({ length: BEATS }, (_, i) => (
-            <div
-              key={i}
-              className={clsx(
-                'rounded-lg py-4 text-center text-2xl font-bold transition',
-                beat !== null && beat % BEATS === i
-                  ? countingIn
-                    ? 'bg-amber-400 text-white'
-                    : 'bg-violet-600 text-white'
-                  : 'bg-gray-100 text-gray-400',
+        </aside>
+
+        <main className="flex min-w-0 grow flex-col gap-6">
+          <Panel>
+            <p className="mb-4 max-w-prose text-gray-700">
+              Listen to the click, count <b>1 2 3 4</b>, and play each note on time. Hold it for the
+              shown length, then let go during each rest. Use <b>Space</b>, the big button, or any
+              piano key. You get 4 beats of count-in, then {BARS} bars.
+            </p>
+            <div className="mb-4 flex flex-wrap items-end gap-4">
+              <Field label={`Tempo: ${settings.bpm} BPM`}>
+                <input
+                  type="range"
+                  min={40}
+                  max={120}
+                  value={settings.bpm}
+                  disabled={running}
+                  onChange={(e) => setSettings({ ...settings, bpm: Number(e.target.value) })}
+                />
+              </Field>
+              {running ? (
+                <button className={ghostButtonClass} onClick={stop}>
+                  Stop
+                </button>
+              ) : (
+                <button className={buttonClass} onClick={start}>
+                  Start
+                </button>
               )}
-            >
-              {i + 1}
             </div>
-          ))}
-        </div>
-        <div className="mb-4 h-5 text-center text-sm text-gray-600">
-          {running && (countingIn ? 'Count-in. Listen…' : `Bar ${currentBar + 1} of ${BARS}`)}
-        </div>
-        <button
-          onPointerDown={(e) => {
-            e.preventDefault()
-            e.currentTarget.setPointerCapture(e.pointerId)
-            pressVirtual(`pointer:${e.pointerId}`)
-          }}
-          onPointerUp={(e) => releaseVirtual(`pointer:${e.pointerId}`)}
-          onPointerCancel={(e) => releaseVirtual(`pointer:${e.pointerId}`)}
-          onPointerLeave={(e) => {
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-              releaseVirtual(`pointer:${e.pointerId}`)
-            }
-          }}
-          className="w-full rounded-xl bg-violet-100 py-10 text-xl font-semibold text-violet-800 select-none hover:bg-violet-200 active:bg-violet-300"
-        >
-          Tap here
-        </button>
-      </Panel>
-      {results && (
-        <Panel title="How did you do?">
-          <p className="mb-3 text-lg">
-            <b className={passedRun ? 'text-green-700' : 'text-red-700'}>
-              {passedRun ? 'Passed' : 'Try again'}
-            </b>{' '}
-            — {hits.length} of {results.notes.length} notes on time; {results.extras} extra
-            {results.extras === 1 ? ' press' : ' presses'}.
-          </p>
-          <div className="flex flex-wrap gap-1.5" aria-label="Per-note timing and hold results">
-            {results.notes.map((r, i) => (
-              <span
-                key={i}
-                title={`Note ${i + 1}: ${r.offsetMs === null ? 'missed' : `${Math.round(r.offsetMs)} ms timing`}; ${r.durationErrorMs === null ? 'no hold recorded' : `${Math.round(r.durationErrorMs)} ms hold error`}; target ${Math.round(r.expectedDurationMs)} ms`}
-                className={clsx(
-                  'rounded px-2 py-1 text-xs font-medium',
-                  r.offsetMs === null
-                    ? 'bg-red-100 text-red-700'
-                    : isGood(r)
-                      ? 'bg-green-100 text-green-700'
-                      : 'bg-amber-100 text-amber-800',
-                )}
-              >
-                {r.offsetMs === null
-                  ? `${i + 1}: miss`
-                  : `${i + 1}: ${r.offsetMs > 0 ? '+' : ''}${Math.round(r.offsetMs)} / ${r.durationErrorMs === null ? '—' : `${r.durationErrorMs > 0 ? '+' : ''}${Math.round(r.durationErrorMs)}`}`}
-              </span>
-            ))}
-          </div>
-          <p className="mt-3 text-sm text-gray-600">
-            Green = on target, amber = timing or hold needs work, red = missed. Minus means early or
-            short; plus means late or long. Each chip shows timing / hold error in ms.
-          </p>
-          {passedRun && next && (
+            <div className="mb-2 text-center font-mono text-lg text-gray-700">{pattern.hint}</div>
+            <p className="mb-4 text-center text-sm text-gray-600">
+              Goal: get at least 80% of notes within ±180 ms for timing and within the larger of 180
+              ms or 25% of the note length for holds. Extra presses count against your score.
+            </p>
+            <div className="mb-4 grid grid-cols-4 gap-2">
+              {Array.from({ length: BEATS }, (_, i) => (
+                <div
+                  key={i}
+                  className={clsx(
+                    'rounded-lg py-4 text-center text-2xl font-bold transition',
+                    beat !== null && beat % BEATS === i
+                      ? countingIn
+                        ? 'bg-amber-400 text-white'
+                        : 'bg-violet-600 text-white'
+                      : 'bg-gray-100 text-gray-400',
+                  )}
+                >
+                  {i + 1}
+                </div>
+              ))}
+            </div>
+            <div className="mb-4 h-5 text-center text-sm text-gray-600">
+              {running && (countingIn ? 'Count-in. Listen…' : `Bar ${currentBar + 1} of ${BARS}`)}
+            </div>
             <button
-              className={`${buttonClass} mt-4`}
-              onClick={() => {
-                setSettings({ ...settings, patternId: next.id })
-                setResults(null)
+              onPointerDown={(e) => {
+                e.preventDefault()
+                e.currentTarget.setPointerCapture(e.pointerId)
+                pressVirtual(`pointer:${e.pointerId}`)
               }}
+              onPointerUp={(e) => releaseVirtual(`pointer:${e.pointerId}`)}
+              onPointerCancel={(e) => releaseVirtual(`pointer:${e.pointerId}`)}
+              onPointerLeave={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  releaseVirtual(`pointer:${e.pointerId}`)
+                }
+              }}
+              className="w-full rounded-xl bg-violet-100 py-10 text-xl font-semibold text-violet-800 select-none hover:bg-violet-200 active:bg-violet-300"
             >
-              Next pattern: {next.name}
+              Tap here
             </button>
+          </Panel>
+          {results && (
+            <Panel title="How did you do?">
+              <p className="mb-3 text-lg">
+                <b className={passedRun ? 'text-green-700' : 'text-red-700'}>
+                  {passedRun ? 'Passed' : 'Try again'}
+                </b>{' '}
+                — {hits.length} of {results.notes.length} notes on time; {results.extras} extra
+                {results.extras === 1 ? ' press' : ' presses'}.
+              </p>
+              <div className="flex flex-wrap gap-1.5" aria-label="Per-note timing and hold results">
+                {results.notes.map((r, i) => (
+                  <span
+                    key={i}
+                    title={`Note ${i + 1}: ${r.offsetMs === null ? 'missed' : `${Math.round(r.offsetMs)} ms timing`}; ${r.durationErrorMs === null ? 'no hold recorded' : `${Math.round(r.durationErrorMs)} ms hold error`}; target ${Math.round(r.expectedDurationMs)} ms`}
+                    className={clsx(
+                      'rounded px-2 py-1 text-xs font-medium',
+                      r.offsetMs === null
+                        ? 'bg-red-100 text-red-700'
+                        : isGood(r)
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-amber-100 text-amber-800',
+                    )}
+                  >
+                    {r.offsetMs === null
+                      ? `${i + 1}: miss`
+                      : `${i + 1}: ${r.offsetMs > 0 ? '+' : ''}${Math.round(r.offsetMs)} / ${r.durationErrorMs === null ? '—' : `${r.durationErrorMs > 0 ? '+' : ''}${Math.round(r.durationErrorMs)}`}`}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-3 text-sm text-gray-600">
+                Green = on target, amber = timing or hold needs work, red = missed. Minus means
+                early or short; plus means late or long. Each chip shows timing / hold error in ms.
+              </p>
+              {passedRun && next && (
+                <button
+                  className={`${buttonClass} mt-4`}
+                  onClick={() => {
+                    setSettings({ ...settings, patternId: next.id })
+                    setResults(null)
+                  }}
+                >
+                  Next pattern: {next.name}
+                </button>
+              )}
+              {passedRun && !next && (
+                <Link className={clsx(buttonClass, 'mt-4 no-underline')} to="/learn">
+                  Continue to Read music
+                </Link>
+              )}
+            </Panel>
           )}
-          {passedRun && !next && (
-            <Link className={clsx(buttonClass, 'mt-4 no-underline')} to="/learn">
-              Continue to Read music
-            </Link>
-          )}
-        </Panel>
-      )}
+        </main>
+      </div>
     </PracticeShell>
   )
 }

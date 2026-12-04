@@ -131,13 +131,9 @@ export default function HandsPage() {
 
   return (
     <PracticeShell>
-      <Panel title="Keys and fingers">
-        <p className="mb-4 max-w-prose text-gray-700">
-          Fingers are numbered <b>1 to 5</b>, starting from the thumb. Rest your hand on five keys
-          in a row: one finger per key, with no jumping around. This is the{' '}
-          <b>five-finger position</b>, and almost every beginner song starts here.
-        </p>
-        <div className="mb-4">
+      <div className="flex flex-col gap-6 md:flex-row">
+        <aside className="shrink-0 md:w-64">
+          <h1 className="mb-1 text-2xl font-semibold">Keys and fingers</h1>
           <LevelOverview
             ariaLabel="Keys and fingers levels"
             itemLabel="levels"
@@ -149,91 +145,100 @@ export default function HandsPage() {
               if (selected) goTo(selected)
             }}
           />
-        </div>
+        </aside>
 
-        <div
-          className={clsx(
-            'mb-4 rounded-lg p-4 text-center',
-            wrong ? 'bg-red-100 text-red-900' : 'bg-violet-50 text-gray-700',
-          )}
-        >
-          <div className="text-sm">Press</div>
-          <div className={clsx('text-4xl font-bold', !wrong && 'text-violet-800')}>
-            {noteName(target)}
-          </div>
-          {mode === 'fingers' && placement && (
-            <div>
-              with finger <b>{placement.finger}</b> ({FINGER_NAMES[placement.finger]},{' '}
-              {placement.hand} hand)
-            </div>
-          )}
-          <div
-            aria-live="polite"
-            className={clsx('mt-1 min-h-7 text-lg font-bold', feedback?.ok && 'text-green-700')}
-          >
-            {feedback?.text}
-          </div>
-        </div>
-
-        {streak >= GOAL && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-green-100 p-3 font-medium text-green-800">
-            <span>
-              Level {levelIndex + 1} passed: {GOAL} in a row.
-            </span>
-            {nextLevel ? (
-              <button className={buttonClass} onClick={() => goTo(nextLevel)}>
-                Next: {nextLevel.name}
-              </button>
-            ) : (
-              <Link className={clsx(buttonClass, 'no-underline')} to="/rhythm">
-                Next: Rhythm
-              </Link>
-            )}
-          </div>
-        )}
-
-        <Keyboard
-          from={FROM}
-          to={TO}
-          highlights={highlights}
-          badges={badges}
-          flash={flash}
-          labels
-        />
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <Stats
-            items={[
-              ['Streak', `${streak}`],
-              ['Best', `${best}`],
-              ['Goal', `${GOAL} in a row`],
-            ]}
-          />
-          <div className="flex gap-2">
-            <button className={ghostButtonClass} onClick={next}>
-              Skip
-            </button>
-            <button
-              className={buttonClass}
-              onClick={() => {
-                setStreak(0)
-                setBest(0)
-                next()
-              }}
+        <main className="flex min-w-0 grow flex-col gap-6">
+          <Panel>
+            <p className="mb-4 max-w-prose text-gray-700">
+              Fingers are numbered <b>1 to 5</b>, starting from the thumb. Rest your hand on five
+              keys in a row: one finger per key, with no jumping around. This is the{' '}
+              <b>five-finger position</b>, and almost every beginner song starts here.
+            </p>
+            <div
+              className={clsx(
+                'mb-4 rounded-lg p-4 text-center',
+                wrong ? 'bg-red-100 text-red-900' : 'bg-violet-50 text-gray-700',
+              )}
             >
-              Restart
-            </button>
-          </div>
-        </div>
-      </Panel>
-      <Panel title="Hand shape">
-        <ul className="list-disc space-y-1 pl-5 text-gray-700">
-          <li>Curve your fingers like you hold a ball. Don't lay them flat.</li>
-          <li>Play with the fingertips. Keep your wrist level and relaxed.</li>
-          <li>Sit so your forearms are level with the keys, and keep your shoulders loose.</li>
-          <li>Go slowly. Accuracy first, speed comes later.</li>
-        </ul>
-      </Panel>
+              <div className="text-sm">Press</div>
+              <div className={clsx('text-4xl font-bold', !wrong && 'text-violet-800')}>
+                {noteName(target)}
+              </div>
+              {mode === 'fingers' && placement && (
+                <div>
+                  with finger <b>{placement.finger}</b> ({FINGER_NAMES[placement.finger]},{' '}
+                  {placement.hand} hand)
+                </div>
+              )}
+              <div
+                aria-live="polite"
+                className={clsx('mt-1 min-h-7 text-lg font-bold', feedback?.ok && 'text-green-700')}
+              >
+                {feedback?.text}
+              </div>
+            </div>
+
+            {streak >= GOAL && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-green-100 p-3 font-medium text-green-800">
+                <span>
+                  Level {levelIndex + 1} passed: {GOAL} in a row.
+                </span>
+                {nextLevel ? (
+                  <button className={buttonClass} onClick={() => goTo(nextLevel)}>
+                    Next: {nextLevel.name}
+                  </button>
+                ) : (
+                  <Link className={clsx(buttonClass, 'no-underline')} to="/rhythm">
+                    Next: Rhythm
+                  </Link>
+                )}
+              </div>
+            )}
+
+            <Keyboard
+              from={FROM}
+              to={TO}
+              highlights={highlights}
+              badges={badges}
+              flash={flash}
+              labels
+            />
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <Stats
+                items={[
+                  ['Streak', `${streak}`],
+                  ['Best', `${best}`],
+                  ['Goal', `${GOAL} in a row`],
+                ]}
+              />
+              <div className="flex gap-2">
+                <button className={ghostButtonClass} onClick={next}>
+                  Skip
+                </button>
+                <button
+                  className={buttonClass}
+                  onClick={() => {
+                    setStreak(0)
+                    setBest(0)
+                    next()
+                  }}
+                >
+                  Restart
+                </button>
+              </div>
+            </div>
+          </Panel>
+          <Panel title="Hand shape">
+            <ul className="list-disc space-y-1 pl-5 text-gray-700">
+              <li>Curve your fingers like you hold a ball. Don't lay them flat.</li>
+              <li>Play with the fingertips. Keep your wrist level and relaxed.</li>
+              <li>Sit so your forearms are level with the keys, and keep your shoulders loose.</li>
+              <li>Go slowly. Accuracy first, speed comes later.</li>
+            </ul>
+          </Panel>
+        </main>
+      </div>
     </PracticeShell>
   )
 }
