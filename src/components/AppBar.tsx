@@ -24,6 +24,19 @@ function isNavActive(route: string, pathname: string) {
   return pathname === route
 }
 
+/**
+ * Ref callback that sets or clears `aria-current="page"` on the element. MenuItem filters
+ * unknown props before rendering, so the attribute has to be written to the DOM directly.
+ * Passing a new callback on each render re-applies it when the active section changes.
+ */
+function currentAttributeRef(isActive: boolean) {
+  return (el: object | null) => {
+    if (!(el instanceof Element)) return
+    if (isActive) el.setAttribute('aria-current', 'page')
+    else el.removeAttribute('aria-current')
+  }
+}
+
 export default function AppBar() {
   const currentRoute = useLocation().pathname
   return (
@@ -95,7 +108,8 @@ function SmallWindowNav() {
               <MenuItem
                 key={nav.label}
                 onAction={() => navigate(nav.route)}
-                aria-current={isActive ? 'page' : undefined}
+                // react-aria's MenuItem drops aria-current from its props, so set it on the DOM node.
+                ref={currentAttributeRef(isActive)}
                 className={clsx(
                   'flex w-full items-center rounded-xl px-3 py-2 text-base font-medium text-white/90 transition outline-none',
                   'data-[focused]:bg-white/15 data-[pressed]:bg-white/10',
