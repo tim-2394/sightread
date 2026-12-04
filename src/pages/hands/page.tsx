@@ -20,8 +20,9 @@ import {
   levelFor,
   levelPlacements,
   LEVELS,
-  migratePassed,
   nextTarget,
+  PROGRESS_VERSION,
+  readProgress,
   TO,
   type Hand,
   type Level,
@@ -36,9 +37,14 @@ const noteName = (n: number) => NAMES[n % 12] + (Math.floor(n / 12) - 1)
 export default function HandsPage() {
   usePianoSound()
   useReleaseOnUnmount()
-  const [stored, setPassed] = usePersistedState<string[]>('handsPassed', [])
-  // Saves hold level ids. `migratePassed` marks the new sub-steps they imply as passed.
-  const passed = useMemo(() => migratePassed(stored), [stored])
+  // `handsPassed` holds passed level ids. `handsPassedVersion` says how it was written.
+  const [savedPassed, setSavedPassed] = usePersistedState<string[]>('handsPassed', [])
+  const [savedVersion, setSavedVersion] = usePersistedState<number>('handsPassedVersion', 0)
+  const progress = useMemo(
+    () => readProgress(savedPassed, savedVersion),
+    [savedPassed, savedVersion],
+  )
+  const passed = progress.passed
   const [levelId, setLevelId] = useState(() => firstUnpassed(passed).id)
   const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0]
   const { mode, hand, help: showHelp } = level
@@ -66,9 +72,19 @@ export default function HandsPage() {
   const levelIndex = LEVELS.indexOf(level)
   const nextLevel = LEVELS[levelIndex + 1]
 
+  // Saves from before sub-steps are migrated once, then written at the current version.
   useEffect(() => {
-    if (streak >= GOAL && !passed.includes(level.id)) setPassed([...passed, level.id])
-  }, [streak, level.id, passed, setPassed])
+    if (!progress.needsSave) return
+    setSavedPassed(progress.passed)
+    setSavedVersion(PROGRESS_VERSION)
+  }, [progress, setSavedPassed, setSavedVersion])
+
+  useEffect(() => {
+    if (streak >= GOAL && !passed.includes(level.id)) {
+      setSavedPassed([...passed, level.id])
+      setSavedVersion(PROGRESS_VERSION)
+    }
+  }, [streak, level.id, passed, setSavedPassed, setSavedVersion])
 
   function goTo(l: Level) {
     setLevelId(l.id)

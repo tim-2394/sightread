@@ -24,12 +24,6 @@ export type Level = {
 }
 
 /**
- * Ids that existed before the sub-steps were added. `migratePassed` only adds
- * the new sub-steps, so these are never marked as passed by migration.
- */
-const LEGACY_IDS = ['right-help', 'right', 'left-help', 'left', 'find-help', 'find']
-
-/**
  * Passed in order. Each hand gets an easier three-finger step first, then the
  * mixed step. Help is removed only after the mixed step.
  */
@@ -104,26 +98,64 @@ export function firstUnpassed(passed: readonly string[]): Level {
 }
 
 /**
- * Turns the saved `handsPassed` list into the list used now.
- *
- * Saves only ever held level ids, and ids are stable, so old saves still match.
- * Sub-steps were added later, so a user who passed a level already did the
- * easier steps before it. Each new sub-step before the furthest passed level
- * is therefore marked passed. Legacy levels are not added, so the saved
- * progress itself is never changed beyond that.
- *
- * Pure and idempotent. Unknown ids are kept.
+ * Version of the saved progress. Saves with no version were made before the
+ * sub-steps existed. From version 2 on, `handsPassed` is the full list of
+ * passed ids, and it is read as is.
  */
-export function migratePassed(stored: unknown): string[] {
-  const passed = new Set(
-    Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [],
-  )
-  let furthest = -1
-  LEVELS.forEach((l, i) => {
-    if (passed.has(l.id)) furthest = i
-  })
-  LEVELS.forEach((l, i) => {
-    if (i < furthest && !LEGACY_IDS.includes(l.id)) passed.add(l.id)
-  })
-  return [...passed]
+export const PROGRESS_VERSION = 2
+
+/**
+ * New sub-steps that each pre-sub-step level really covers. The sub-step is the
+ * same hand with fewer fingers, so passing the full level shows it is done.
+ * Find the key covers no finger step.
+ */
+const LEGACY_COVERS = new Map<string, readonly string[]>([
+  ['right-help', ['right-3-help']],
+  ['right', ['right-3-help']],
+  ['left-help', ['left-3-help']],
+  ['left', ['left-3-help']],
+])
+
+/** A hand counts as done when its help or no-help level was passed. */
+function handDone(legacy: ReadonlySet<string>, hand: 'right' | 'left'): boolean {
+  return legacy.has(`${hand}-help`) || legacy.has(hand)
+}
+
+/**
+ * New sub-steps that a set of pre-sub-step ids really covers. The mixed steps
+ * combine both hands, so they count only once each hand is done.
+ */
+function impliedBy(legacy: ReadonlySet<string>): Set<string> {
+  const implied = new Set<string>()
+  for (const id of legacy) for (const n of LEGACY_COVERS.get(id) ?? []) implied.add(n)
+  if (handDone(legacy, 'right') && handDone(legacy, 'left')) implied.add('both-help')
+  if (legacy.has('right') && legacy.has('left')) implied.add('both')
+  return implied
+}
+
+function readIds(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
+}
+
+/**
+ * Pre-sub-step saves: keep every saved id and add only the new steps they
+ * really cover. Unknown ids are kept. Pure.
+ */
+export function migrateLegacyPassed(stored: unknown): string[] {
+  const legacy = new Set(readIds(stored))
+  const added = [...impliedBy(legacy)].filter((id) => !legacy.has(id))
+  return [...legacy, ...added]
+}
+
+/**
+ * What the page uses, and whether the saved data must be written back once.
+ * Only saves with no version are migrated. A fresh user has no saved list, so
+ * nothing is implied for them, and later saves are read as they are.
+ */
+export function readProgress(
+  stored: unknown,
+  version: unknown,
+): { passed: string[]; needsSave: boolean } {
+  if (version === PROGRESS_VERSION) return { passed: readIds(stored), needsSave: false }
+  return { passed: migrateLegacyPassed(stored), needsSave: true }
 }

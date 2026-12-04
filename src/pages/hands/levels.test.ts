@@ -5,8 +5,10 @@ import {
   levelFor,
   levelPlacements,
   LEVELS,
-  migratePassed,
+  migrateLegacyPassed,
   nextTarget,
+  PROGRESS_VERSION,
+  readProgress,
   TO,
 } from './levels'
 
@@ -159,67 +161,110 @@ describe('levelFor', () => {
   })
 })
 
-describe('migratePassed', () => {
+describe('fresh users', () => {
+  test('no saved progress and no version: nothing passed, and the version is written', () => {
+    expect(readProgress(null, undefined)).toEqual({ passed: [], needsSave: true })
+    expect(readProgress(null, 0)).toEqual({ passed: [], needsSave: true })
+  })
+
+  test('passing a sub-step does not mark the earlier sub-steps as passed', () => {
+    const saved = ['left-3-help']
+    expect(readProgress(saved, PROGRESS_VERSION)).toEqual({ passed: saved, needsSave: false })
+    expect(firstUnpassed(readProgress(saved, PROGRESS_VERSION).passed).id).toBe('right-3-help')
+  })
+
+  test('passing a later level directly does not mark earlier sub-steps as passed', () => {
+    for (const id of ['both-help', 'both', 'find', 'find-help']) {
+      const { passed } = readProgress([id], PROGRESS_VERSION)
+      expect(passed).toEqual([id])
+    }
+  })
+
+  test('new sub-step ids imply nothing, even in a save with no version', () => {
+    expect(readProgress(['left-3-help'], undefined).passed).toEqual(['left-3-help'])
+    expect(readProgress(['both-help'], undefined).passed).toEqual(['both-help'])
+  })
+})
+
+describe('saved progress from before sub-steps', () => {
   test('empty and invalid saves give nothing passed', () => {
-    expect(migratePassed([])).toEqual([])
-    expect(migratePassed(null)).toEqual([])
-    expect(migratePassed('right-help')).toEqual([])
-    expect(migratePassed({ 'right-help': true })).toEqual([])
+    expect(readProgress([], undefined).passed).toEqual([])
+    expect(readProgress('right-help', undefined).passed).toEqual([])
+    expect(readProgress({ 'right-help': true }, undefined).passed).toEqual([])
+    expect(readProgress(null, undefined).passed).toEqual([])
   })
 
   test('ignores non-string entries', () => {
-    expect(migratePassed(['right-help', 3, null])).toContain('right-help')
+    expect(readProgress(['right-help', 3, null], undefined).passed).toContain('right-help')
   })
 
-  test('keeps every saved id', () => {
+  test('keeps every saved id, including unknown ones', () => {
     const saved = ['left-help', 'find', 'some-removed-level']
-    const result = migratePassed(saved)
-    for (const id of saved) expect(result).toContain(id)
+    const { passed } = readProgress(saved, undefined)
+    for (const id of saved) expect(passed).toContain(id)
   })
 
-  test('a passed five-finger level also passes the easier sub-steps before it', () => {
-    const result = migratePassed(['right-help'])
-    expect(result).toContain('right-3-help')
-    expect(result).toContain('right-help')
-    expect(result).not.toContain('left-3-help')
-    expect(result).not.toContain('left-help')
+  test('a passed five-finger level passes the three-finger step for that hand', () => {
+    const { passed } = readProgress(['right-help'], undefined)
+    expect(passed).toContain('right-3-help')
+    expect(passed).toContain('right-help')
+    expect(passed).not.toContain('left-3-help')
+    expect(passed).not.toContain('left-help')
+    expect(passed).not.toContain('both-help')
   })
 
-  test('legacy levels are never added by migration', () => {
-    const result = migratePassed(['left'])
-    expect(result).not.toContain('right-help')
-    expect(result).not.toContain('left-help')
-    expect(result).toContain('right-3-help')
-    expect(result).toContain('left-3-help')
-    expect(result).toContain('both-help')
+  test('a passed no-help hand level also passes that hand three-finger step', () => {
+    const { passed } = readProgress(['left'], undefined)
+    expect(passed).toContain('left-3-help')
+    expect(passed).not.toContain('left-help')
+    expect(passed).not.toContain('right-3-help')
+    expect(passed).not.toContain('both-help')
   })
 
-  test('passing find the key marks every new sub-step as passed', () => {
-    const result = migratePassed(['find'])
-    const newIds = ids.filter((id) => !LEGACY_ORDER.includes(id))
-    for (const id of newIds) expect(result).toContain(id)
-    expect(result).not.toContain('right-help')
+  test('both-help is implied only when both hands are done', () => {
+    expect(readProgress(['right-help', 'left-help'], undefined).passed).toContain('both-help')
+    expect(readProgress(['right', 'left'], undefined).passed).toContain('both-help')
+    expect(readProgress(['right', 'left'], undefined).passed).toContain('both')
+    expect(readProgress(['right-help'], undefined).passed).not.toContain('both-help')
+    expect(readProgress(['right-help'], undefined).passed).not.toContain('both')
   })
 
-  test('is idempotent', () => {
-    for (const saved of [['right-help'], ['left'], ['find'], ['both'], []]) {
-      const once = migratePassed(saved)
-      expect(new Set(migratePassed(once))).toEqual(new Set(once))
+  test('find the key implies no finger sub-step', () => {
+    expect(readProgress(['find'], undefined).passed).toEqual(['find'])
+    expect(readProgress(['find-help'], undefined).passed).toEqual(['find-help'])
+  })
+
+  test('a user who passed everything from before gets every new step too', () => {
+    const { passed } = readProgress(LEGACY_ORDER, undefined)
+    for (const id of ids) expect(passed).toContain(id)
+  })
+
+  test('migration runs once: the written save is read as is afterwards', () => {
+    const first = readProgress(['right-help', 'left-help'], undefined)
+    expect(first.needsSave).toBe(true)
+    const later = readProgress(first.passed, PROGRESS_VERSION)
+    expect(later).toEqual({ passed: first.passed, needsSave: false })
+  })
+
+  test('migration is idempotent on its own output', () => {
+    for (const saved of [['right-help'], ['left'], ['find'], ['right', 'left'], []]) {
+      const once = migrateLegacyPassed(saved)
+      expect(new Set(migrateLegacyPassed(once))).toEqual(new Set(once))
     }
   })
 
   test('a user who passed the old levels resumes at the first level they did not pass', () => {
     // Passed right-help and left-help under the old list.
-    const passed = migratePassed(['right-help', 'left-help'])
-    expect(firstUnpassed(passed).id).toBe('both-help')
+    const { passed } = readProgress(['right-help', 'left-help'], undefined)
+    expect(firstUnpassed(passed).id).toBe('right')
   })
 
-  test('a new user starts at the first sub-step', () => {
-    expect(firstUnpassed(migratePassed([])).id).toBe('right-3-help')
+  test('a user who passed only find the key starts at the first sub-step', () => {
+    expect(firstUnpassed(readProgress(['find'], undefined).passed).id).toBe('right-3-help')
   })
 
   test('a user who passed everything starts at the first level again', () => {
-    const passed = migratePassed(LEGACY_ORDER)
+    const { passed } = readProgress(LEGACY_ORDER, undefined)
     expect(firstUnpassed(passed).id).toBe(LEVELS[0].id)
   })
 })
