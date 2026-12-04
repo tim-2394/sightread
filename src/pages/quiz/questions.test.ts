@@ -27,8 +27,10 @@ describe('quiz questions', () => {
           expect(new Set(choices).size).toBe(choices.length)
           expect(correct).toBeGreaterThanOrEqual(0)
           expect(correct).toBeLessThan(choices.length)
-        } else {
+        } else if (q.answer.type === 'play') {
           expect(q.answer.pcs.length).toBeGreaterThan(0)
+        } else {
+          expect(q.answer.bpm).toBeGreaterThan(0)
         }
       }
     })

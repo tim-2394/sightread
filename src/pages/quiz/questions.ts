@@ -1,4 +1,5 @@
 import {
+  chordMidi,
   chordName,
   ChordQuality,
   chordTones,
@@ -19,6 +20,8 @@ export type Category =
   | 'keys'
   | 'chords'
   | 'scales'
+  | 'ear'
+  | 'taptempo'
 
 export const CATEGORIES: { id: Category; label: string; blurb: string }[] = [
   { id: 'notes', label: 'Read notes', blurb: 'Name the note on the staff' },
@@ -29,18 +32,24 @@ export const CATEGORIES: { id: Category; label: string; blurb: string }[] = [
   { id: 'keys', label: 'Piano keys', blurb: 'Find a note on the keyboard' },
   { id: 'chords', label: 'Chords', blurb: 'Play or name a chord' },
   { id: 'scales', label: 'Scales', blurb: 'Which note belongs in the scale' },
+  { id: 'ear', label: 'Ear training', blurb: 'Higher or lower, major or minor' },
+  { id: 'taptempo', label: 'Tap the tempo', blurb: 'Listen, then tap the same speed' },
 ]
 
 export type Visual =
   | { kind: 'note'; note: NoteQuestion }
   | { kind: 'rhythm'; symbol: RhythmSymbol }
   | { kind: 'clicks'; bpm: number }
+  /** Notes to play for the ear. `at` is the start in ms from the beginning. */
+  | { kind: 'sound'; notes: { midi: number; at: number }[] }
   | { kind: 'none' }
 
 export type Answer =
   | { type: 'choice'; choices: string[]; correct: number }
   /** Press the notes on a keyboard. Octave doesn't matter, pitch classes must match exactly. */
   | { type: 'play'; pcs: number[]; label: string }
+  /** Tap at the tempo you heard. */
+  | { type: 'tap'; bpm: number }
 
 export type Question = {
   category: Category
@@ -284,6 +293,83 @@ function scalesQuestion(rng: Rng): Question {
   }
 }
 
+const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
+const midiName = (n: number) => NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1)
+
+function earQuestion(rng: Rng): Question {
+  const kind = Math.floor(rng() * 3)
+  if (kind === 0) {
+    const first = 55 + Math.floor(rng() * 18)
+    const diff = (1 + Math.floor(rng() * 9)) * (rng() < 0.5 ? 1 : -1)
+    const second = first + diff
+    const higher = diff > 0
+    return {
+      category: 'ear',
+      prompt: 'Two notes. Is the second one higher or lower?',
+      visual: {
+        kind: 'sound',
+        notes: [
+          { midi: first, at: 0 },
+          { midi: second, at: 800 },
+        ],
+      },
+      answer: choice(higher ? 'Higher' : 'Lower', ['Higher', 'Lower'], rng),
+      explanation: `${midiName(first)} then ${midiName(second)}: the second note was ${higher ? 'higher' : 'lower'}.`,
+    }
+  }
+  if (kind === 1) {
+    const root = pick(ROOTS, rng)
+    const quality = pick(['maj', 'min'] as const, rng)
+    const major = quality === 'maj'
+    return {
+      category: 'ear',
+      prompt: 'Does this chord sound major or minor?',
+      visual: {
+        kind: 'sound',
+        notes: chordMidi(root, quality, 0, 4).map((midi) => ({ midi, at: 0 })),
+      },
+      answer: choice(
+        major ? 'Major (bright)' : 'Minor (sad)',
+        ['Major (bright)', 'Minor (sad)'],
+        rng,
+      ),
+      explanation: `${chordName(root, quality)}. Major sounds bright, minor sounds darker and sadder.`,
+    }
+  }
+  const first = 55 + Math.floor(rng() * 14)
+  const step = rng() < 0.5
+  const gap = step ? 1 + Math.floor(rng() * 2) : 5 + Math.floor(rng() * 5)
+  const second = rng() < 0.5 ? first + gap : first - gap
+  return {
+    category: 'ear',
+    prompt: 'Two notes. Are they neighbours (a step) or far apart (a leap)?',
+    visual: {
+      kind: 'sound',
+      notes: [
+        { midi: first, at: 0 },
+        { midi: second, at: 800 },
+      ],
+    },
+    answer: choice(
+      step ? 'Step (neighbours)' : 'Leap (far apart)',
+      ['Step (neighbours)', 'Leap (far apart)'],
+      rng,
+    ),
+    explanation: `${midiName(first)} and ${midiName(second)} are ${gap} semitones apart: ${step ? 'a step' : 'a leap'}.`,
+  }
+}
+
+function tapTempoQuestion(rng: Rng): Question {
+  const bpm = 60 + 5 * Math.floor(rng() * 13) // 60..120
+  return {
+    category: 'taptempo',
+    prompt: 'Listen to the beat, then tap 5 times at the same speed',
+    visual: { kind: 'clicks', bpm },
+    answer: { type: 'tap', bpm },
+    explanation: `The beat was ${bpm} BPM. Within about 12% counts as right.`,
+  }
+}
+
 const GENERATORS: Record<Category, (rng: Rng) => Question> = {
   notes: notesQuestion,
   clef: clefQuestion,
@@ -293,6 +379,8 @@ const GENERATORS: Record<Category, (rng: Rng) => Question> = {
   keys: keysQuestion,
   chords: chordsQuestion,
   scales: scalesQuestion,
+  ear: earQuestion,
+  taptempo: tapTempoQuestion,
 }
 
 /** A random question from one of the enabled categories, avoiding `previous` category if possible. */

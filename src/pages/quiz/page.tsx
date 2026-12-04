@@ -1,3 +1,4 @@
+import midiState from '@/features/midi'
 import { usePersistedState } from '@/features/persist'
 import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
 import { Keyboard } from '@/features/practice/Keyboard'
@@ -26,6 +27,8 @@ const KEY_FROM = 48
 const KEY_TO = 83
 /** Wait this long after the last key before judging a chord. */
 const CHORD_IDLE_MS = 600
+const TAPS_NEEDED = 5
+const TAP_TOLERANCE = 0.12
 
 export default function QuizPage() {
   const [settings, setSettings] = usePersistedState<Settings>('quizSettings', DEFAULTS)
@@ -209,7 +212,40 @@ function Asking(props: {
   const collected = useRef(new Set<number>())
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
+  const taps = useRef<number[]>([])
+  const [tapCount, setTapCount] = useState(0)
+  function handleTap() {
+    if (result || answer.type !== 'tap') return
+    const now = performance.now()
+    const last = taps.current[taps.current.length - 1]
+    // A long pause means a fresh start.
+    if (last !== undefined && now - last > (60000 / answer.bpm) * 2.5) taps.current = []
+    taps.current.push(now)
+    setTapCount(taps.current.length)
+    if (taps.current.length < TAPS_NEEDED) return
+    const t = taps.current
+    const avg = (t[t.length - 1] - t[0]) / (t.length - 1)
+    const tapped = Math.round(60000 / avg)
+    const ok = Math.abs(tapped - answer.bpm) / answer.bpm <= TAP_TOLERANCE
+    setPlayed(`You tapped about ${tapped} BPM.`)
+    resolve(ok)
+  }
+  useEffect(() => {
+    if (answer.type !== 'tap') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat) return
+      const tag = (e.target as HTMLElement)?.tagName
+      if (tag === 'BUTTON' || tag === 'SELECT' || tag === 'INPUT') return
+      e.preventDefault()
+      midiState.press(60, 80)
+      setTimeout(() => midiState.release(60), 100)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [answer.type])
+
   useNoteEvents((e) => {
+    if (e.type === 'down' && answer.type === 'tap') handleTap()
     if (e.type !== 'down' || result || answer.type !== 'play') return
     collected.current.add(e.note % 12)
     clearTimeout(timer.current)
@@ -218,7 +254,7 @@ function Asking(props: {
       const want = [...answer.pcs].sort((a, b) => a - b)
       const ok = got.length === want.length && got.every((n, i) => n === want[i])
       collected.current = new Set()
-      if (!ok) setPlayed(describe(got))
+      if (!ok) setPlayed(`You played ${describe(got)}.`)
       resolve(ok)
     }, CHORD_IDLE_MS)
   })
@@ -263,6 +299,7 @@ function Asking(props: {
         </div>
       )}
       {question.visual.kind === 'clicks' && <Clicks bpm={question.visual.bpm} />}
+      {question.visual.kind === 'sound' && <Listen notes={question.visual.notes} />}
 
       {answer.type === 'choice' ? (
         <div className="grid gap-2 sm:grid-cols-2">
@@ -289,6 +326,24 @@ function Asking(props: {
             )
           })}
         </div>
+      ) : answer.type === 'tap' ? (
+        <>
+          <p className="mb-2 text-sm text-gray-600">
+            Tap the button, press Space, or play any key.{' '}
+            {tapCount > 0 && !result && `Tap ${tapCount} of ${TAPS_NEEDED}.`}
+          </p>
+          <button
+            disabled={result !== null}
+            onPointerDown={(e) => {
+              e.preventDefault()
+              midiState.press(60, 80)
+              setTimeout(() => midiState.release(60), 100)
+            }}
+            className="w-full rounded-xl bg-violet-100 py-10 text-xl font-semibold text-violet-800 select-none hover:bg-violet-200 active:bg-violet-300 disabled:opacity-50"
+          >
+            Tap here
+          </button>
+        </>
       ) : (
         <>
           <p className="mb-2 text-sm text-gray-600">
@@ -306,7 +361,7 @@ function Asking(props: {
           )}
         >
           <b>{result === 'right' ? 'Correct!' : 'Not quite.'}</b> {question.explanation}
-          {played && result === 'wrong' && <div className="mt-1 text-sm">You played {played}.</div>}
+          {played && result === 'wrong' && <div className="mt-1 text-sm">{played}</div>}
         </div>
       )}
 
@@ -315,7 +370,7 @@ function Asking(props: {
           Finish
         </button>
         <div className="flex gap-2">
-          {!result && answer.type === 'play' && (
+          {!result && answer.type !== 'choice' && (
             <button className={ghostButtonClass} onClick={() => resolve(false)}>
               Show me
             </button>
@@ -374,6 +429,45 @@ function Clicks({ bpm }: { bpm: number }) {
           />
         ))}
       </div>
+    </div>
+  )
+}
+
+/** Plays notes through the piano, once on show and again on request. */
+function Listen({ notes }: { notes: { midi: number; at: number }[] }) {
+  const synth = useLazyStableRef(() => getSynthStub('acoustic_grand_piano'))
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const [playing, setPlaying] = useState(false)
+
+  function play() {
+    timers.current.forEach(clearTimeout)
+    timers.current = []
+    setPlaying(true)
+    for (const n of notes) {
+      timers.current.push(setTimeout(() => synth.playNote(n.midi, 90), n.at))
+    }
+    const end = Math.max(...notes.map((n) => n.at)) + 1500
+    timers.current.push(
+      setTimeout(() => {
+        notes.forEach((n) => synth.stopNote(n.midi))
+        setPlaying(false)
+      }, end),
+    )
+  }
+  useEffect(() => {
+    play()
+    return () => timers.current.forEach(clearTimeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return (
+    <div className="mb-4 flex items-center gap-4 rounded-lg bg-violet-50 p-4">
+      <button className={buttonClass} onClick={play}>
+        ▶ Hear again
+      </button>
+      <span className="text-sm text-gray-600">
+        {playing ? 'Listening…' : 'Listen as often as you like.'}
+      </span>
     </div>
   )
 }
