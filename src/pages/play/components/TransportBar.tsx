@@ -71,6 +71,8 @@ export default function TransportBar({
           <div className="w-24">
             <Slider
               orientation="horizontal"
+              thumbLabel="Volume"
+              valueText={`${Math.round(volume * 100)}%`}
               min={0}
               max={1}
               step={0.01}

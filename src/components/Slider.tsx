@@ -8,12 +8,18 @@ export interface SliderProps extends RadixSlider.SliderProps {
   valueText?: string
 }
 
-export function Slider({ thumbLabel, valueText, ...props }: SliderProps) {
-  const isHorizontal = props.orientation === 'horizontal'
+export function Slider({
+  thumbLabel,
+  valueText,
+  orientation = 'horizontal',
+  ...props
+}: SliderProps) {
+  const isHorizontal = orientation === 'horizontal'
 
   return (
     <RadixSlider.Root
       {...props}
+      orientation={orientation}
       className={clsx(
         props.className,
         'relative flex h-full w-full cursor-pointer items-center data-disabled:cursor-not-allowed',

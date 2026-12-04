@@ -134,6 +134,27 @@ describe('Slider', () => {
     expect(thumb().getAttribute('aria-valuenow')).toBe('50')
   })
 
+  it('is horizontal when no orientation is given, with horizontal track classes', () => {
+    render(<Slider min={0} max={100} value={[40]} onValueChange={() => {}} />)
+    expect(container!.querySelector('[role="slider"]')!.getAttribute('aria-orientation')).toBe(
+      'horizontal',
+    )
+    // The track is the Root's child span. Horizontal means a short, full-width bar. The vertical
+    // classes would give an 8px-wide column.
+    const trackEl = container!.querySelector<HTMLElement>('[data-orientation] > span')!
+    expect(trackEl.className).toContain('h-2')
+    expect(trackEl.className).toContain('w-full')
+    expect(trackEl.className).not.toContain('flex-col')
+  })
+
+  it('keeps the vertical track when orientation is vertical', () => {
+    render(<Slider orientation="vertical" min={0} max={1} value={[0.5]} onValueChange={() => {}} />)
+    const trackEl = container!.querySelector<HTMLElement>('[data-orientation="vertical"] > span')!
+    expect(trackEl.className).toContain('w-2')
+    expect(trackEl.className).toContain('h-full')
+    expect(trackEl.className).toContain('flex-col')
+  })
+
   it('has a visible keyboard focus ring', () => {
     render(<TempoSlider onChange={() => {}} />)
     expect(thumb().className).toContain('focus-visible:ring-2')
