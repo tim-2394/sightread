@@ -1,4 +1,5 @@
 // Installs the shared DOM first, so React and React Aria see a window when they load.
+import { ThemeProvider } from '@/features/theme'
 import { dom } from '@/test-utils/jsdom'
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act, type ReactElement } from 'react'
@@ -17,6 +18,10 @@ beforeAll(async () => {
 
 afterEach(() => {
   unmount()
+  localStorage.removeItem('sightread-theme')
+  document.documentElement.removeAttribute('data-theme')
+  document.documentElement.removeAttribute('data-theme-preference')
+  document.documentElement.style.colorScheme = ''
 })
 
 let container: HTMLDivElement
@@ -32,10 +37,12 @@ function render(path: string, ui: ReactElement) {
   root = createRoot(container)
   act(() => {
     root.render(
-      <MemoryRouter initialEntries={[path]}>
-        {ui}
-        <PathProbe />
-      </MemoryRouter>,
+      <ThemeProvider>
+        <MemoryRouter initialEntries={[path]}>
+          {ui}
+          <PathProbe />
+        </MemoryRouter>
+      </ThemeProvider>,
     )
   })
 }
@@ -136,5 +143,33 @@ describe('AppBar current section', () => {
     expect(currentPage(item('Learn a song'))).toBe('page')
     expect(currentPage(item('Learn'))).toBeNull()
     unmount()
+  })
+
+  it('applies and remembers a desktop theme selection', () => {
+    render('/about', <AppBar />)
+    const select = container.querySelector<HTMLSelectElement>('select[aria-label="Theme"]')!
+    select.value = 'dark'
+    act(() => select.dispatchEvent(new dom.window.Event('change', { bubbles: true })))
+
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(localStorage.getItem('sightread-theme')).toBe('dark')
+  })
+
+  it('offers and applies a theme selection inside the small-screen menu', () => {
+    render('/about', <AppBar />)
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!
+        .dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+    })
+
+    const mobileSelect = Array.from(
+      document.querySelectorAll<HTMLSelectElement>('select[aria-label="Theme"]'),
+    ).find((select) => !container.contains(select))!
+    mobileSelect.value = 'light'
+    act(() => mobileSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true })))
+
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(localStorage.getItem('sightread-theme')).toBe('light')
   })
 })

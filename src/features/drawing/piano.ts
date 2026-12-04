@@ -1,4 +1,5 @@
 import { roundCorner, roundRect } from '@/features/drawing'
+import { getCanvasThemeColor } from '@/features/theme/colors'
 import { getKey, getOctave, isBlack, isWhite } from '@/features/theory'
 import { isNumber } from '@/utils'
 import midiState from '../midi'
@@ -8,7 +9,6 @@ import { isDragging } from '../SongVisualization/touchscroll'
 
 const TEXT_FONT = 'Arial'
 type Color = string
-const whiteKeyBackground: Color = 'rgb(255,253,240)'
 
 export interface PianoRollMeasurements {
   lanes: {
@@ -81,6 +81,16 @@ export async function drawPianoRoll(
   activeNotes: Map<number, Color>,
 ) {
   const { whiteHeight, whiteNoteSeparation, blackHeight, lanes } = measurements
+  const whiteKeyBackground = getCanvasThemeColor(
+    ctx.canvas,
+    '--canvas-key-white',
+    'rgb(255,253,240)',
+  )
+  const whiteKeyLabel = getCanvasThemeColor(
+    ctx.canvas,
+    '--canvas-key-white-label',
+    'rgb(190,190,190)',
+  )
   ctx.save()
 
   // Render all the white, then render all the black.
@@ -104,7 +114,7 @@ export async function drawPianoRoll(
     const isC = getKey(+midiNote) == 'C'
     if (isC) {
       const octave = getOctave(+midiNote)
-      ctx.fillStyle = 'rgb(190,190,190)'
+      ctx.fillStyle = whiteKeyLabel
       ctx.font = `${width * 0.65}px ${TEXT_FONT}`
       const txt = `C${octave}`
       const { width: textWidth } = ctx.measureText(txt)

@@ -32,7 +32,7 @@ const track = tv({
 })
 
 const handle = tv({
-  base: 'transform rounded-full bg-white outline -outline-offset-1 outline-transparent shadow-xs transition duration-200 ease-in-out',
+  base: 'theme-fixed-white transform rounded-full bg-white outline -outline-offset-1 outline-transparent shadow-xs transition duration-200 ease-in-out',
   variants: {
     isSelected: {
       false: 'translate-x-0',

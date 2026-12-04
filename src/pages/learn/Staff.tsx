@@ -11,6 +11,7 @@ import {
   STAFF_FIVE_LINES_HEIGHT,
   STAFF_SPACE,
 } from '@/features/drawing'
+import { getCanvasThemeColor } from '@/features/theme/colors'
 import { glyphs } from '@/features/theory'
 import { Clef } from '@/types'
 import { useEffect } from 'react'
@@ -57,8 +58,10 @@ function renderStaff(
 ) {
   ctx.clearRect(0, 0, width, height)
   const staffTopY = Math.round(height / 2 - STAFF_FIVE_LINES_HEIGHT / 2) - 6
-  ctx.fillStyle = 'black'
-  ctx.strokeStyle = 'black'
+  const inkColor = getCanvasThemeColor(ctx.canvas, '--canvas-ink', 'black')
+  const mutedInkColor = getCanvasThemeColor(ctx.canvas, '--canvas-muted-ink', '#444')
+  ctx.fillStyle = inkColor
+  ctx.strokeStyle = inkColor
 
   drawStaffLines(ctx, START_X, staffTopY, width - START_X)
   drawStaffConnectingLine(ctx, START_X, staffTopY - 1, staffTopY + STAFF_FIVE_LINES_HEIGHT + 1)
@@ -74,7 +77,7 @@ function renderStaff(
   const spacing = count <= 1 ? 0 : Math.min(90, available / (count - 1))
   items.forEach((item, i) => {
     const x = count === 1 ? firstItemX + available / 2 : firstItemX + i * spacing
-    const color = item.color ?? 'black'
+    const color = item.color === 'black' ? inkColor : (item.color ?? inkColor)
     if (item.type === 'note') {
       if (clef) drawNote(ctx, clef, staffTopY, x, item.note, color)
     } else {
@@ -83,7 +86,7 @@ function renderStaff(
     if (item.label) {
       ctx.save()
       ctx.font = LABEL_FONT
-      ctx.fillStyle = color === 'black' ? '#444' : color
+      ctx.fillStyle = color === inkColor ? mutedInkColor : color
       ctx.textAlign = 'center'
       ctx.fillText(item.label, x + 2, height - 12)
       ctx.restore()

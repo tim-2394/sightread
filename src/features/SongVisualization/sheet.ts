@@ -9,6 +9,7 @@ import {
   drawTimeSignature,
   STAFF_SPACE,
 } from '@/features/drawing'
+import { getCanvasThemeColor } from '@/features/theme/colors'
 import { Clef, SongMeasure, SongNote } from '@/types'
 import { pickHex } from '@/utils'
 import {
@@ -45,10 +46,19 @@ function getViewport(state: Readonly<GivenState>): Viewport {
 
 type State = GivenState & {
   viewport: Viewport
+  inkColor: string
+  inkColorRgb: string
+  paperTextColor: string
 }
 
 function deriveState(state: GivenState) {
-  return { ...state, viewport: getViewport(state) }
+  return {
+    ...state,
+    viewport: getViewport(state),
+    inkColor: getCanvasThemeColor(state.ctx.canvas, '--canvas-ink', 'black'),
+    inkColorRgb: getCanvasThemeColor(state.ctx.canvas, '--canvas-ink-rgb', '0,0,0'),
+    paperTextColor: getCanvasThemeColor(state.ctx.canvas, '--canvas-paper-text', 'white'),
+  }
 }
 
 // Optimization ideas:
@@ -85,8 +95,8 @@ function drawStaticsOverlay(state: State) {
   const { ctx, displayKeySignature } = state
   const overlayEnd = getPlayNotesLineX(state) - STAFF_SPACE * 2
   ctx.clearRect(0, 0, overlayEnd, state.height)
-  ctx.fillStyle = 'black'
-  ctx.strokeStyle = 'black'
+  ctx.fillStyle = state.inkColor
+  ctx.strokeStyle = state.inkColor
 
   const curlyBraceSize = STAFF_FIVE_LINES_HEIGHT * 2 + 100
   const curlyBraceY = state.height / 2 + curlyBraceSize / 2
@@ -119,8 +129,8 @@ function drawStaticsOverlay(state: State) {
 
 function drawStaticsUnderlay(state: State) {
   const { ctx } = state
-  ctx.fillStyle = 'black'
-  ctx.strokeStyle = 'black'
+  ctx.fillStyle = state.inkColor
+  ctx.strokeStyle = state.inkColor
 
   const trebleTopY = getTrebleStaffTopY(state)
   const bassTopY = getBassStaffTopY(state)
@@ -160,7 +170,6 @@ const colorMap = {
   primary: '121,74,227',
   hover: '185,154,244',
   disabled: '100,100,100',
-  black: '0,0,0',
 }
 
 const coloredNotesMap: { [step: string]: string } = {
@@ -187,13 +196,13 @@ function getGameColorPrefix(
     isHitNote(state.player, note) &&
     midiState.getPressedNotes().has(getTransposedMidi(state, note))
   ) {
-    return coloredNotes ? getNoteColor(true, step) : colorMap.hover
+    return coloredNotes ? getNoteColor(state, true, step) : colorMap.hover
   } else if (isMissedNote(state.player, note)) {
     return colorMap.disabled
   } else if (isPlayingNote) {
-    return coloredNotes ? getNoteColor(true, step) : colorMap.primary
+    return coloredNotes ? getNoteColor(state, true, step) : colorMap.primary
   }
-  return coloredNotes ? getNoteColor(true, step) : colorMap.black
+  return coloredNotes ? getNoteColor(state, true, step) : state.inkColorRgb
 }
 
 function getLearnSongColorPrefix(
@@ -207,10 +216,10 @@ function getLearnSongColorPrefix(
   const isPlayingNote = canvasX <= playNotesLineX
 
   if (isPlayingNote) {
-    return coloredNotes ? getNoteColor(true, step) : colorMap.primary
+    return coloredNotes ? getNoteColor(state, true, step) : colorMap.primary
   }
 
-  return getNoteColor(coloredNotes, step)
+  return getNoteColor(state, coloredNotes, step)
 }
 
 function renderLedgerLines(state: State, note: SongNote): void {
@@ -228,7 +237,7 @@ function renderLedgerLines(state: State, note: SongNote): void {
     playNotesLineX,
     0,
   )
-  fadeColorToWhite('0,0,0', ledgerGradient)
+  fadeColorToWhite(state.inkColorRgb, ledgerGradient)
 
   ctx.fillStyle = ledgerGradient
   ctx.strokeStyle = ledgerGradient
@@ -249,7 +258,7 @@ function renderSheetNote(state: State, note: SongNote): void {
   ctx.save()
   const length = Math.round(pps * note.duration)
   const posX = getItemStartEnd(state, note).start
-  const color = sheetNoteColor(posX, length)
+  const color = sheetNoteColor(posX, length, state.inkColor)
   const staff = state.hands?.[note.track].hand === 'right' ? 'treble' : 'bass'
   const staffTopY = staff === 'treble' ? getTrebleStaffTopY(state) : getBassStaffTopY(state)
   const playNotesLineX = getPlayNotesLineX(state)
@@ -292,7 +301,7 @@ function renderSheetNote(state: State, note: SongNote): void {
   }
   if (state.noteLabels !== 'none') {
     ctx.font = `9px ${TEXT_FONT}`
-    ctx.fillStyle = 'white'
+    ctx.fillStyle = state.paperTextColor
     const step = key[0]
     const noteText = state.noteLabels === 'alphabetical' ? step : getFixedDoNoteFromKey(step)
     const xOffset = state.noteLabels === 'alphabetical' ? 0 : 3
@@ -308,13 +317,12 @@ function getItemStartEnd(state: State, item: CanvasItem): { start: number; end: 
   return { start, end }
 }
 
-function sheetNoteColor(x: number, length: number): string {
-  const black = '#000000'
+function sheetNoteColor(x: number, length: number, inkColor: string): string {
   if (x + length < 0 || x >= 0) {
-    return black
+    return inkColor
   }
   const ratio = Math.max((x + length) / length, 0.15) // idk why but lower causes orange
-  return pickHex('#8147EB', black, ratio)
+  return pickHex('#8147EB', inkColor, ratio)
 }
 
 function renderMidiPressedKeys(state: State, inRange: (SongNote | SongMeasure)[]): void {
@@ -341,18 +349,20 @@ function renderMidiPressedKeys(state: State, inRange: (SongNote | SongMeasure)[]
       ctx,
       canvasX,
       canvasY,
-      state.coloredNotes ? `rgba(${getNoteColor(true, key[0])},1)` : 'red',
+      state.coloredNotes ? `rgba(${getNoteColor(state, true, key[0])},1)` : 'red',
     )
 
     // Draw accidental (sharp or flat)
     if (key.length === 2) {
-      const symbolColor = state.coloredNotes ? `rgba(${getNoteColor(true, key[0])},1)` : 'black'
+      const symbolColor = state.coloredNotes
+        ? `rgba(${getNoteColor(state, true, key[0])},1)`
+        : state.inkColor
       const accidental = key[1] === '#' ? glyphs.accidentalSharp : glyphs.accidentalFlat
       drawSymbol(ctx, accidental, canvasX - 24, canvasY, STAFF_FIVE_LINES_HEIGHT * 0.6, symbolColor)
     }
     if (state.noteLabels !== 'none') {
       ctx.font = `9px ${TEXT_FONT}`
-      ctx.fillStyle = 'white'
+      ctx.fillStyle = state.paperTextColor
       const step = key[0]
       const noteText = state.noteLabels === 'alphabetical' ? step : getFixedDoNoteFromKey(step)
       ctx.fillText(noteText, canvasX, canvasY + 3)
@@ -367,10 +377,10 @@ function getTransposedMidi(state: State, note: SongNote) {
 function fadeColorToWhite(color: string, gradient: any) {
   gradient.addColorStop(0, `rgba(${color},0)`)
   gradient.addColorStop(0.5, `rgba(${color},0.1)`)
-  gradient.addColorStop(0.8, `rgba(${color},0.3`)
+  gradient.addColorStop(0.8, `rgba(${color},0.3)`)
   gradient.addColorStop(1, `rgba(${color},1)`)
 }
 
-function getNoteColor(coloredNotes: boolean, step: string): string {
-  return coloredNotes ? coloredNotesMap[step] : colorMap.black
+function getNoteColor(state: State, coloredNotes: boolean, step: string): string {
+  return coloredNotes ? coloredNotesMap[step] : state.inkColorRgb
 }

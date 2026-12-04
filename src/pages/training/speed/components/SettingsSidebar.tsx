@@ -1,5 +1,4 @@
 import { Sizer, Switch } from '@/components'
-import { palette as colors } from '@/styles/common'
 import { Clef } from '@/types'
 import React from 'react'
 import { SpeedTrainingConfig } from '../page'
@@ -31,14 +30,16 @@ export default function SettingsSidebar(props: SidebarProps) {
         position: 'relative',
         width: '100%',
         height: '100%',
-        backgroundColor: 'white',
+        backgroundColor: 'var(--theme-page-surface)',
         flexDirection: 'column',
-        borderLeft: '1px solid black',
+        borderLeft: '1px solid var(--theme-settings-border)',
         overflowY: 'auto',
       }}
     >
       <Sizer height={32} />
-      <h3 style={{ fontSize: 32, color: colors.purple.primary, textAlign: 'center' }}>Settings</h3>
+      <h3 style={{ fontSize: 32, color: 'var(--theme-brand-text)', textAlign: 'center' }}>
+        Settings
+      </h3>
       <Sizer height={36} />
       <div style={{ fontSize: 18, flexDirection: 'column', textAlign: 'center' }}>
         <h3 style={{ textAlign: 'center' }}>Generator</h3>

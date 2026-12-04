@@ -1,5 +1,6 @@
 import { Sizer } from '@/components'
 import { LEARN_TABS } from '@/features/practice/tabs'
+import { useTheme, type ThemePreference } from '@/features/theme'
 import { LucideGithub as GitHub, Logo, Menu, Youtube } from '@/icons'
 import clsx from 'clsx'
 import { PropsWithChildren } from 'react'
@@ -71,6 +72,7 @@ export default function AppBar() {
             )
           })}
           <div className="ml-auto flex items-center gap-3 pr-8 lg:pr-0">
+            <ThemeSelect />
             <NavIconButton
               to={'https://www.youtube.com/channel/UCGf2AlCRD3ZCc8ahkqBMtqA'}
               label="YouTube"
@@ -140,8 +142,33 @@ function SmallWindowNav() {
             <span className="sr-only">YouTube</span>
           </MenuItem>
         </RacMenu>
+        <div className="mx-2 my-2 border-t border-white/15 pt-2">
+          <ThemeSelect mobile />
+        </div>
       </Popover>
     </MenuTrigger>
+  )
+}
+
+function ThemeSelect({ mobile = false }: { mobile?: boolean }) {
+  const { preference, setPreference } = useTheme()
+  return (
+    <label className={clsx('flex items-center gap-2', mobile && 'px-3')}>
+      <span className={clsx('text-xs font-medium text-white/80', !mobile && 'sr-only')}>Theme</span>
+      <select
+        aria-label="Theme"
+        value={preference}
+        onChange={(event) => setPreference(event.currentTarget.value as ThemePreference)}
+        className={clsx(
+          'rounded-md border border-white/25 bg-violet-700 px-2 py-1.5 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+          mobile && 'w-full bg-violet-800',
+        )}
+      >
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
   )
 }
 

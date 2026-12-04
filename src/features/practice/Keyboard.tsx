@@ -77,8 +77,8 @@ export function Keyboard({ from, to, highlights, labels, badges, flash }: Keyboa
             y={0}
             width={WHITE_KEY_WIDTH}
             height={KEYBOARD_HEIGHT}
-            fill={fillFor(note, '#fffdf5')}
-            stroke="#44403c"
+            fill={fillFor(note, 'var(--canvas-key-white)')}
+            stroke="var(--canvas-key-white-stroke)"
             strokeWidth={1}
             rx={2}
           />
@@ -89,7 +89,7 @@ export function Keyboard({ from, to, highlights, labels, badges, flash }: Keyboa
               textAnchor="middle"
               fontSize={note % 12 === 0 && !labels ? 8 : 10}
               fontWeight={600}
-              fill="#57534e"
+              fill="var(--canvas-key-white-label)"
               pointerEvents="none"
             >
               {LETTERS[note % 12]}
@@ -123,8 +123,8 @@ export function Keyboard({ from, to, highlights, labels, badges, flash }: Keyboa
           y={0}
           width={BLACK_KEY_WIDTH}
           height={BLACK_KEY_HEIGHT}
-          fill={fillFor(note, '#1c1917')}
-          stroke="#0c0a09"
+          fill={fillFor(note, 'var(--canvas-key-black)')}
+          stroke="var(--canvas-key-black-stroke)"
           rx={2}
           style={{ cursor: 'pointer' }}
           {...handlers(note)}
