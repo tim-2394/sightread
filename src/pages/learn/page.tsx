@@ -1,6 +1,6 @@
-import { AppBar } from '@/components'
 import midiState from '@/features/midi'
 import { usePersistedState } from '@/features/persist'
+import { PracticeShell } from '@/features/practice/ui'
 import { getSynthStub } from '@/features/synth'
 import { useLazyStableRef } from '@/hooks'
 import { MidiStateEvent } from '@/types'
@@ -40,9 +40,8 @@ export default function LearnPage() {
   )
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-100 text-gray-900">
-      <AppBar />
-      <div className="mx-auto flex w-full max-w-(--breakpoint-lg) grow flex-col gap-6 p-4 md:flex-row md:p-8">
+    <PracticeShell>
+      <div className="flex flex-col gap-6 md:flex-row">
         <nav className="shrink-0 md:w-64">
           <h1 className="mb-1 text-2xl font-semibold">Learn to read music</h1>
           <p className="mb-4 text-sm text-gray-600">
@@ -89,7 +88,7 @@ export default function LearnPage() {
           />
         </main>
       </div>
-    </div>
+    </PracticeShell>
   )
 }
 
