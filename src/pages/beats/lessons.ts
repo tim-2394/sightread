@@ -118,7 +118,7 @@ export const BEAT_LESSONS: BeatLesson[] = [
     daw: {
       fl: 'In the Piano roll, the lane at the bottom shows the velocity of each note. Draw it with the mouse. Quieter hits sound softer and less sharp.',
       logic:
-        'In the Step Sequencer, click the "Velocity" view in the mode buttons to draw velocities per step. In the Piano Roll, open the velocity lane at the bottom.',
+        'In the Step Sequencer, set the Edit Mode selector to Velocity/Value, then drag up or down on a step. In the Piano Roll, use the velocity lane at the bottom.',
     },
     listen: [
       'Playboi Carti. Listen to the drums and 808 only, then to the whole song. What would you remove?',
@@ -152,9 +152,9 @@ export const BEAT_LESSONS: BeatLesson[] = [
       'Record a bar by tapping pads or keys live, without quantizing. Keep the take if it feels good.',
     ],
     daw: {
-      fl: 'The "Swing" knob is at the top of the Channel rack. For recorded notes, use Quantize in the Piano roll Tools menu. Hold Alt while dragging to ignore the snap grid.',
+      fl: 'The Swing knob at the top of the Channel rack is global swing. Each channel also has its own swing in its channel settings, and both must be above 0 for swing to work. Hold Alt while dragging notes to ignore the snap grid.',
       logic:
-        'Use the "Swing" slider in the Step Sequencer. For recorded MIDI, open the region inspector and set Quantize and "Q-Swing". Use "Q-Strength" under 100 percent to keep some looseness.',
+        'The Step Sequencer has a Swing slider, plus a menu to pick 8th or 16th notes as the swing division. For recorded MIDI, set Quantize and Q-Swing in the region inspector. Click "More" to find Q-Strength: below 100 percent keeps some looseness.',
     },
     listen: [
       'Vegyn. Listen to where the drums sit against the chords. Do they land exactly on the click?',
@@ -208,7 +208,7 @@ export const BEAT_LESSONS: BeatLesson[] = [
       'Change the Am chord to Am7. Hear the difference.',
     ],
     daw: {
-      fl: 'The Piano roll menu (top-left arrow) has a Helpers section with scale highlighting, so you can see which notes fit. The Stamp tool adds a full chord with one click.',
+      fl: 'Scale highlighting shades the Piano roll in your chosen key. Look in the Piano roll menu under Helpers (or View, depending on version). The Chord Stamp tool places a whole chord with one click.',
       logic:
         'Use the Chord Trigger or Scale Quantizer MIDI plug-ins (in the MIDI FX slot) to stay in key.',
     },
