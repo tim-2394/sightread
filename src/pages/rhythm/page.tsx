@@ -14,7 +14,7 @@ import { useLazyStableRef } from '@/hooks'
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { scoreNotes, TimedNote } from './scoring'
+import { isGood, isPass, scoreNotes, TimedNote } from './scoring'
 
 type Pattern = {
   id: string
@@ -63,11 +63,10 @@ const BARS = 4
 const BEATS = 4
 const COUNT_IN = 4
 const WINDOW_MS = 180
-const PASS_RATE = 0.8
 type Result = ReturnType<typeof scoreNotes>
 
 export default function RhythmPage() {
-  usePianoSound()
+  const piano = usePianoSound()
   useReleaseOnUnmount()
   const [settings, setSettings] = usePersistedState('rhythmSettings', {
     patternId: 'quarters',
@@ -82,20 +81,19 @@ export default function RhythmPage() {
   const accent = useLazyStableRef(() => getSynthStub('agogo', { metronome: true }))
   const runRef = useRef({ active: false, startAt: 0, bpm: 70, pattern: PATTERNS[0] })
   const played = useRef<{ startMs: number; endMs: number }[]>([])
-  const held = useRef(new Map<number, number>())
+  const held = useRef(new Map<string, number>())
+  const virtualSources = useRef(new Set<string>())
   const raf = useRef<number | null>(null)
   const lastBeat = useRef(-1)
-  const msPerBeat = 60000 / settings.bpm
-
   function finish() {
     if (!runRef.current.active) return
     if (raf.current !== null) cancelAnimationFrame(raf.current)
     raf.current = null
     const endMs = performance.now() - runRef.current.startAt
-    for (const [note, startMs] of held.current) {
+    for (const startMs of held.current.values()) {
       played.current.push({ startMs, endMs })
-      held.current.delete(note)
     }
+    held.current.clear()
     runRef.current.active = false
     setRunning(false)
     setBeat(null)
@@ -109,13 +107,7 @@ export default function RhythmPage() {
     ).flat()
     const scored = scoreNotes(expected, played.current, WINDOW_MS)
     setResults(scored)
-    const good = scored.filter(
-      (r) =>
-        r.offsetMs !== null &&
-        r.durationErrorMs !== null &&
-        Math.abs(r.durationErrorMs) <= WINDOW_MS,
-    ).length
-    if (scored.length && good / scored.length >= PASS_RATE && !passed.includes(activePattern.id)) {
+    if (isPass(scored) && !passed.includes(activePattern.id)) {
       setPassed([...passed, activePattern.id])
     }
   }
@@ -124,8 +116,10 @@ export default function RhythmPage() {
     runRef.current.active = false
     if (raf.current !== null) cancelAnimationFrame(raf.current)
     raf.current = null
-    for (const note of held.current.keys()) midiState.release(note)
+    for (const note of midiState.getPressedNotes().keys()) midiState.release(note)
     held.current.clear()
+    virtualSources.current.clear()
+    piano.stopNote(60)
     setRunning(false)
     setBeat(null)
   }
@@ -134,6 +128,7 @@ export default function RhythmPage() {
     if (raf.current !== null) cancelAnimationFrame(raf.current)
     played.current = []
     held.current.clear()
+    virtualSources.current.clear()
     lastBeat.current = -1
     runRef.current = { active: true, startAt: performance.now() + 400, bpm: settings.bpm, pattern }
     setResults(null)
@@ -162,7 +157,8 @@ export default function RhythmPage() {
     () => () => {
       runRef.current.active = false
       if (raf.current !== null) cancelAnimationFrame(raf.current)
-      for (const note of held.current.keys()) midiState.release(note)
+      for (const note of midiState.getPressedNotes().keys()) midiState.release(note)
+      piano.stopNote(60)
     },
     [],
   )
@@ -171,19 +167,49 @@ export default function RhythmPage() {
     if (!runRef.current.active) return
     const time = performance.now() - runRef.current.startAt
     if (event.type === 'down') {
-      if (!held.current.has(event.note)) held.current.set(event.note, time)
+      const beatMs = 60000 / runRef.current.bpm
+      if (time >= COUNT_IN * beatMs && !held.current.has(`midi:${event.note}`)) {
+        held.current.set(`midi:${event.note}`, time)
+      }
     } else {
-      const startMs = held.current.get(event.note)
+      const key = `midi:${event.note}`
+      const startMs = held.current.get(key)
       if (startMs !== undefined) {
         played.current.push({ startMs, endMs: time })
-        held.current.delete(event.note)
+        held.current.delete(key)
       }
     }
   })
 
+  function pressVirtual(source: string) {
+    if (virtualSources.current.has(source)) return
+    const wasDown = virtualSources.current.size > 0
+    virtualSources.current.add(source)
+    if (wasDown) return
+    piano.playNote(60, 80)
+    const time = performance.now() - runRef.current.startAt
+    if (runRef.current.active && time >= COUNT_IN * (60000 / runRef.current.bpm)) {
+      held.current.set('virtual', time)
+    }
+  }
+
+  function releaseVirtual(source: string) {
+    if (!virtualSources.current.delete(source) || virtualSources.current.size > 0) return
+    piano.stopNote(60)
+    const startMs = held.current.get('virtual')
+    if (runRef.current.active && startMs !== undefined) {
+      played.current.push({ startMs, endMs: performance.now() - runRef.current.startAt })
+    }
+    held.current.delete('virtual')
+  }
+
+  function releaseAllVirtual() {
+    for (const source of virtualSources.current) releaseVirtual(source)
+  }
+
   useEffect(() => {
-    const releaseSpace = () => midiState.release(60)
     const releaseAll = () => {
+      releaseAllVirtual()
       for (const note of midiState.getPressedNotes().keys()) midiState.release(note)
       held.current.clear()
     }
@@ -192,10 +218,10 @@ export default function RhythmPage() {
       const el = event.target as HTMLElement
       if (el?.tagName === 'SELECT' || el?.tagName === 'INPUT' || el?.tagName === 'BUTTON') return
       event.preventDefault()
-      midiState.press(60, 80)
+      pressVirtual('space')
     }
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.code === 'Space') releaseSpace()
+      if (event.code === 'Space') releaseVirtual('space')
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
@@ -204,32 +230,22 @@ export default function RhythmPage() {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', releaseAll)
-      releaseSpace()
     }
   }, [])
 
-  const hits = results?.filter((r) => r.offsetMs !== null) ?? []
-  const passedRun =
-    !!results?.length &&
-    results.filter(
-      (r) =>
-        r.offsetMs !== null &&
-        r.durationErrorMs !== null &&
-        Math.abs(r.durationErrorMs) <= WINDOW_MS,
-    ).length /
-      results.length >=
-      PASS_RATE
+  const hits = results?.notes.filter((r) => r.offsetMs !== null) ?? []
+  const passedRun = results ? isPass(results) : false
   const countingIn = beat !== null && beat < COUNT_IN
   const currentBar = beat !== null && beat >= COUNT_IN ? Math.floor((beat - COUNT_IN) / BEATS) : -1
   const next = PATTERNS[PATTERNS.indexOf(pattern) + 1]
 
-  const releaseTap = () => midiState.release(60)
   return (
     <PracticeShell>
       <Panel title="Rhythm: play in time">
         <p className="mb-4 max-w-prose text-gray-700">
-          Listen to the click, count <b>1 2 3 4</b>, and tap with it. Use <b>Space</b>, the big
-          button, or any piano key. You get 4 beats of count-in, then {BARS} bars.
+          Listen to the click, count <b>1 2 3 4</b>, and play each note on time. Hold it for the
+          shown length, then let go during each rest. Use <b>Space</b>, the big button, or any piano
+          key. You get 4 beats of count-in, then {BARS} bars.
         </p>
         <div className="mb-4 flex flex-wrap items-end gap-4">
           <Field label="Pattern">
@@ -244,6 +260,7 @@ export default function RhythmPage() {
             >
               {PATTERNS.map((p) => (
                 <option key={p.id} value={p.id}>
+                  {passed.includes(p.id) ? '✓ ' : ''}
                   {p.name}
                 </option>
               ))}
@@ -271,7 +288,8 @@ export default function RhythmPage() {
         </div>
         <div className="mb-2 text-center font-mono text-lg text-gray-700">{pattern.hint}</div>
         <p className="mb-4 text-center text-sm text-gray-600">
-          Goal: at least 80% of notes within ±180 ms for both timing and hold length.
+          Goal: get at least 80% of notes within ±180 ms for timing and within the larger of 180 ms
+          or 25% of the note length for holds. Extra presses count against your score.
         </p>
         <div className="mb-4 grid grid-cols-4 gap-2">
           {Array.from({ length: BEATS }, (_, i) => (
@@ -297,12 +315,14 @@ export default function RhythmPage() {
           onPointerDown={(e) => {
             e.preventDefault()
             e.currentTarget.setPointerCapture(e.pointerId)
-            midiState.press(60, 80)
+            pressVirtual(`pointer:${e.pointerId}`)
           }}
-          onPointerUp={releaseTap}
-          onPointerCancel={releaseTap}
+          onPointerUp={(e) => releaseVirtual(`pointer:${e.pointerId}`)}
+          onPointerCancel={(e) => releaseVirtual(`pointer:${e.pointerId}`)}
           onPointerLeave={(e) => {
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) releaseTap()
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              releaseVirtual(`pointer:${e.pointerId}`)
+            }
           }}
           className="w-full rounded-xl bg-violet-100 py-10 text-xl font-semibold text-violet-800 select-none hover:bg-violet-200 active:bg-violet-300"
         >
@@ -315,23 +335,33 @@ export default function RhythmPage() {
             <b className={passedRun ? 'text-green-700' : 'text-red-700'}>
               {passedRun ? 'Passed' : 'Try again'}
             </b>{' '}
-            — {hits.length} of {results.length} notes on time.
+            — {hits.length} of {results.notes.length} notes on time; {results.extras} extra
+            {results.extras === 1 ? ' press' : ' presses'}.
           </p>
-          <ol className="flex flex-col gap-1">
-            {results.map((r, i) => (
-              <li key={i} className="rounded bg-gray-50 px-3 py-2 text-sm">
-                Note {i + 1}:{' '}
+          <div className="flex flex-wrap gap-1.5" aria-label="Per-note timing and hold results">
+            {results.notes.map((r, i) => (
+              <span
+                key={i}
+                title={`Note ${i + 1}: ${r.offsetMs === null ? 'missed' : `${Math.round(r.offsetMs)} ms timing`}; ${r.durationErrorMs === null ? 'no hold recorded' : `${Math.round(r.durationErrorMs)} ms hold error`}; target ${Math.round(r.expectedDurationMs)} ms`}
+                className={clsx(
+                  'rounded px-2 py-1 text-xs font-medium',
+                  r.offsetMs === null
+                    ? 'bg-red-100 text-red-700'
+                    : isGood(r)
+                      ? 'bg-green-100 text-green-700'
+                      : 'bg-amber-100 text-amber-800',
+                )}
+              >
                 {r.offsetMs === null
-                  ? 'missed'
-                  : `${r.offsetMs > 0 ? '+' : ''}${Math.round(r.offsetMs)} ms timing`}
-                ;{' '}
-                {r.durationErrorMs === null
-                  ? 'no hold recorded'
-                  : `${r.durationErrorMs > 0 ? '+' : ''}${Math.round(r.durationErrorMs)} ms hold length`}{' '}
-                (target {Math.round(r.expectedDurationMs)} ms)
-              </li>
+                  ? `${i + 1}: miss`
+                  : `${i + 1}: ${r.offsetMs > 0 ? '+' : ''}${Math.round(r.offsetMs)} / ${r.durationErrorMs === null ? '—' : `${r.durationErrorMs > 0 ? '+' : ''}${Math.round(r.durationErrorMs)}`}`}
+              </span>
             ))}
-          </ol>
+          </div>
+          <p className="mt-3 text-sm text-gray-600">
+            Green = on target, amber = timing or hold needs work, red = missed. Minus means early or
+            short; plus means late or long. Each chip shows timing / hold error in ms.
+          </p>
           {passedRun && next && (
             <button
               className={`${buttonClass} mt-4`}
@@ -344,8 +374,8 @@ export default function RhythmPage() {
             </button>
           )}
           {passedRun && !next && (
-            <Link className={clsx(buttonClass, 'mt-4 no-underline')} to="/beats">
-              Continue to Beat making
+            <Link className={clsx(buttonClass, 'mt-4 no-underline')} to="/learn">
+              Continue to Read music
             </Link>
           )}
         </Panel>
