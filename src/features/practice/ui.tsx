@@ -170,6 +170,28 @@ export function Field({ label, children }: PropsWithChildren<{ label: string }>)
   )
 }
 
+/**
+ * A labelled control with an optional tip. Unlike Field, the label is not a wrapper, so the tip's
+ * button never becomes part of the control's name. Pass `htmlFor` (the select's id) for a native
+ * select, so its label still names it.
+ */
+export function Control({
+  label,
+  htmlFor,
+  tip,
+  children,
+}: PropsWithChildren<{ label: string; htmlFor?: string; tip?: ReactNode }>) {
+  return (
+    <div className="flex flex-col gap-1 text-sm font-medium text-gray-600">
+      <div className="flex items-center gap-1">
+        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span>{label}</span>}
+        {tip}
+      </div>
+      {children}
+    </div>
+  )
+}
+
 export const selectClass =
   'rounded-lg border border-gray-300 bg-white px-3 py-2 text-base font-normal text-gray-900'
 

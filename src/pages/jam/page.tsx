@@ -1,8 +1,10 @@
+import { HelpTip, Slider } from '@/components'
 import { usePersistedState } from '@/features/persist'
 import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
 import { Keyboard } from '@/features/practice/Keyboard'
 import {
   buttonClass,
+  Control,
   Field,
   ghostButtonClass,
   Panel,
@@ -186,17 +188,26 @@ export default function JamPage() {
               ))}
             </select>
           </Field>
-          <Field label={`Tempo: ${settings.bpm} BPM`}>
-            <input
-              type="range"
-              min={50}
-              max={160}
-              step={5}
-              value={settings.bpm}
-              onChange={(e) => setSettings({ ...settings, bpm: Number(e.target.value) })}
-              className="h-10 w-44 accent-violet-600"
-            />
-          </Field>
+          <Control
+            label={`Tempo: ${settings.bpm} BPM`}
+            tip={
+              <HelpTip term="tempo">
+                Beats per minute: how fast the backing plays. Higher is faster.
+              </HelpTip>
+            }
+          >
+            <div className="h-9 w-44">
+              <Slider
+                thumbLabel="Tempo"
+                valueText={`${settings.bpm} BPM`}
+                min={50}
+                max={160}
+                step={5}
+                value={[settings.bpm]}
+                onValueChange={([bpm]) => setSettings({ ...settings, bpm })}
+              />
+            </div>
+          </Control>
           <label className="flex items-center gap-2 pb-2 text-sm text-gray-600">
             <input
               type="checkbox"

@@ -1,8 +1,15 @@
+import { HelpTip, Slider } from '@/components'
 import midiState from '@/features/midi'
 import { usePersistedState } from '@/features/persist'
 import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
 import { LevelOverview } from '@/features/practice/LevelOverview'
-import { buttonClass, Field, ghostButtonClass, Panel, PracticeShell } from '@/features/practice/ui'
+import {
+  buttonClass,
+  Control,
+  ghostButtonClass,
+  Panel,
+  PracticeShell,
+} from '@/features/practice/ui'
 import { getSynthStub } from '@/features/synth'
 import { useLazyStableRef } from '@/hooks'
 import clsx from 'clsx'
@@ -267,16 +274,27 @@ export default function RhythmPage() {
               piano key. You get 4 beats of count-in, then {BARS} bars.
             </p>
             <div className="mb-4 flex flex-wrap items-end gap-4">
-              <Field label={`Tempo: ${settings.bpm} BPM`}>
-                <input
-                  type="range"
-                  min={40}
-                  max={120}
-                  value={settings.bpm}
-                  disabled={running}
-                  onChange={(e) => setSettings({ ...settings, bpm: Number(e.target.value) })}
-                />
-              </Field>
+              <Control
+                label={`Tempo: ${settings.bpm} BPM`}
+                tip={
+                  <HelpTip term="tempo">
+                    Beats per minute: how fast the click and the notes run. It is locked while a run
+                    is going.
+                  </HelpTip>
+                }
+              >
+                <div className="h-9 w-40">
+                  <Slider
+                    thumbLabel="Tempo"
+                    valueText={`${settings.bpm} BPM`}
+                    min={40}
+                    max={120}
+                    disabled={running}
+                    value={[settings.bpm]}
+                    onValueChange={([bpm]) => setSettings({ ...settings, bpm })}
+                  />
+                </div>
+              </Control>
               {running ? (
                 <button className={ghostButtonClass} onClick={stop}>
                   Stop

@@ -1,3 +1,4 @@
+import { HelpTip, Slider } from '@/components'
 import { DrumMachine, MachineState } from '@/features/beats/engine'
 import { downloadMidi } from '@/features/beats/midi'
 import {
@@ -19,6 +20,7 @@ import { usePersistedState } from '@/features/persist'
 import { useNoteEvents } from '@/features/practice/hooks'
 import {
   buttonClass,
+  Control,
   Field,
   ghostButtonClass,
   Panel,
@@ -158,9 +160,13 @@ export default function SequencerPage() {
     <PracticeShell>
       <Panel title="Step sequencer">
         <p className="mb-4 max-w-prose text-gray-700">
-          Click a square to add a hit. Click again for a soft hit, once more to remove it. Change
-          things while it plays. When you like it, download it as a MIDI file and drag it into FL
-          Studio or Logic.
+          Click a square to add a hit. Click again for a soft hit
+          <HelpTip term="soft hit">
+            A quieter hit, played softer than a full hit. Click a step once for a full hit, again
+            for a soft hit, and once more to clear it.
+          </HelpTip>
+          , once more to remove it. Change things while it plays. When you like it, download it as a
+          MIDI file and drag it into FL Studio or Logic.
         </p>
 
         <div className="mb-5 flex flex-wrap items-end gap-4">
@@ -185,26 +191,58 @@ export default function SequencerPage() {
               ))}
             </select>
           </Field>
-          <Field label={`Tempo: ${pattern.bpm} BPM`}>
-            <input
-              type="range"
-              min={50}
-              max={200}
-              value={pattern.bpm}
-              onChange={(e) => update({ bpm: Number(e.target.value) })}
-            />
-          </Field>
-          <Field label={`Swing: ${pattern.swing}%`}>
-            <input
-              type="range"
-              min={50}
-              max={75}
-              value={pattern.swing}
-              onChange={(e) => update({ swing: Number(e.target.value) })}
-            />
-          </Field>
-          <Field label="Steps">
+          <Control
+            label={`Tempo: ${pattern.bpm} BPM`}
+            tip={
+              <HelpTip term="tempo">
+                Beats per minute: how fast the loop plays. Each step is a sixteenth note, so higher
+                is faster.
+              </HelpTip>
+            }
+          >
+            <div className="h-9 w-40">
+              <Slider
+                thumbLabel="Tempo"
+                valueText={`${pattern.bpm} BPM`}
+                min={50}
+                max={200}
+                value={[pattern.bpm]}
+                onValueChange={([bpm]) => update({ bpm })}
+              />
+            </div>
+          </Control>
+          <Control
+            label={`Swing: ${pattern.swing}%`}
+            tip={
+              <HelpTip term="swing">
+                Pushes every second sixteenth note later, so the beat swings instead of sitting
+                straight. 50% is straight. Around 66% is a triplet feel.
+              </HelpTip>
+            }
+          >
+            <div className="h-9 w-40">
+              <Slider
+                thumbLabel="Swing"
+                valueText={`${pattern.swing}%`}
+                min={50}
+                max={75}
+                value={[pattern.swing]}
+                onValueChange={([swing]) => update({ swing })}
+              />
+            </div>
+          </Control>
+          <Control
+            label="Steps"
+            htmlFor="sequencer-steps"
+            tip={
+              <HelpTip term="steps">
+                How many of the 16 grid steps play before the loop restarts. Fewer steps make a
+                shorter loop.
+              </HelpTip>
+            }
+          >
             <select
+              id="sequencer-steps"
               className={selectClass}
               value={pattern.steps}
               onChange={(e) => update({ steps: Number(e.target.value) })}
@@ -215,9 +253,19 @@ export default function SequencerPage() {
                 </option>
               ))}
             </select>
-          </Field>
-          <Field label="808 note">
+          </Control>
+          <Control
+            label="808 note"
+            htmlFor="sequencer-808-note"
+            tip={
+              <HelpTip term="808 note">
+                The pitch the 808 bass plays. Keyboard keys play the 808 at their own pitch. While
+                Record pads is on, they also set this note.
+              </HelpTip>
+            }
+          >
             <select
+              id="sequencer-808-note"
               className={selectClass}
               value={pattern.bassNote}
               onChange={(e) => update({ bassNote: Number(e.target.value) })}
@@ -228,7 +276,7 @@ export default function SequencerPage() {
                 </option>
               ))}
             </select>
-          </Field>
+          </Control>
         </div>
 
         <div className="overflow-x-auto pb-2">
@@ -294,6 +342,11 @@ export default function SequencerPage() {
           >
             {recording ? '● Recording' : 'Record pads'}
           </button>
+          <HelpTip term="Record pads">
+            Writes hits from your MIDI drum pads into the grid while the loop plays. Each hit snaps
+            to the nearest step. Harder hits become full hits, softer ones soft hits. If the loop is
+            stopped, Record pads starts it.
+          </HelpTip>
           <button className={ghostButtonClass} onClick={() => downloadMidi(pattern)}>
             Download MIDI
           </button>
@@ -304,6 +357,10 @@ export default function SequencerPage() {
             <input type="checkbox" checked={grit} onChange={(e) => setGrit(e.target.checked)} />
             Distort the 808
           </label>
+          <HelpTip term="Distort the 808">
+            Adds grit to the 808 bass with a saturation curve. It changes playback only. The MIDI
+            file does not change.
+          </HelpTip>
         </div>
         <p className="mt-3 max-w-prose text-sm text-gray-600">
           <b>MIDI pads:</b> with a Launchkey in Drum mode the pads play these sounds. Press Record

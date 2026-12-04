@@ -1,28 +1,9 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
+// Installs the shared DOM first, so React and React Aria see a window when they load.
+import { dom } from '@/test-utils/jsdom'
+import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-
-// jsdom ships without type declarations here, so describe the one constructor used.
-type JSDOMInstance = { window: Window & typeof globalThis & Record<string, unknown> }
-const { JSDOM } = require('jsdom') as {
-  JSDOM: new (html: string, options: { url: string }) => JSDOMInstance
-}
-
-// Minimal DOM for React Aria. Installed once, before the components are imported.
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
-const globals = globalThis as unknown as Record<string, unknown>
-for (const key of Object.getOwnPropertyNames(dom.window)) {
-  if (!(key in globalThis)) globals[key] = (dom.window as unknown as Record<string, unknown>)[key]
-}
-globals.window = dom.window
-globals.document = dom.window.document
-globals.IS_REACT_ACT_ENVIRONMENT = true
-globals.requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0)
-globals.cancelAnimationFrame = (id: number) => clearTimeout(id)
-// Imported modules open IndexedDB at load time. The tests never use it, so a request that never settles is enough.
-globals.indexedDB = { open: () => ({}) }
-globals.CSS = { supports: () => false, escape: (v: string) => v }
 
 type Components = typeof import('./AppBar')
 type PracticeUi = typeof import('@/features/practice/ui')
@@ -36,10 +17,6 @@ beforeAll(async () => {
 
 afterEach(() => {
   unmount()
-})
-
-afterAll(() => {
-  dom.window.close()
 })
 
 let container: HTMLDivElement
