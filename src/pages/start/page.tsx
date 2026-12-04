@@ -75,6 +75,13 @@ const STEPS: Step[] = [
     to: '/jam',
     action: 'Open Jam',
   },
+  {
+    id: 'quiz',
+    title: 'Test yourself',
+    text: 'Random questions from everything above. Do a round whenever you want to check what stuck.',
+    to: '/quiz',
+    action: 'Open Quiz',
+  },
 ]
 
 const PLAN = [

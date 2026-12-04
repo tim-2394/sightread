@@ -11,6 +11,7 @@ const TABS = [
   { to: '/chords', label: 'Chords' },
   { to: '/scales', label: 'Scales' },
   { to: '/jam', label: 'Jam' },
+  { to: '/quiz', label: 'Quiz' },
 ]
 
 /** Page frame shared by Read music, Chords, Scales and Jam. */
