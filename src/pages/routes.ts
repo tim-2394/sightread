@@ -8,6 +8,7 @@ export default [
   route('rhythm', './rhythm/page.tsx'),
   route('beats', './beats/page.tsx'),
   route('sequencer', './sequencer/page.tsx'),
+  route('daw', './daw/page.tsx'),
   route('quiz', './quiz/page.tsx'),
   route('learn', './learn/page.tsx'),
   route('chords', './chords/page.tsx'),

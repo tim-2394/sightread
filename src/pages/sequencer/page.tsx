@@ -23,7 +23,7 @@ import {
 } from '@/features/practice/ui'
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 const BASS_NOTES = Array.from({ length: 24 }, (_, i) => 24 + i) // C1 to B2
 const GENRES = ['Rap', 'House', 'Ambient', 'Experimental', 'Rock'] as const
@@ -264,7 +264,8 @@ export default function SequencerPage() {
         </div>
         <p className="mt-3 max-w-prose text-sm text-gray-600">
           The MIDI file is one loop. Drums are on channel 10 (General MIDI notes), the 808 is on
-          channel 1 so you can give it its own sound. Swing is built into the timing.
+          channel 1 so you can give it its own sound. Swing is built into the timing. See the{' '}
+          <Link to="/daw">DAW tips</Link> for how to import it.
         </p>
       </Panel>
     </PracticeShell>

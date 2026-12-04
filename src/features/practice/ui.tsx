@@ -13,6 +13,7 @@ const TABS = [
   { to: '/jam', label: 'Jam' },
   { to: '/beats', label: 'Beat making' },
   { to: '/sequencer', label: 'Sequencer' },
+  { to: '/daw', label: 'DAW tips' },
   { to: '/quiz', label: 'Quiz' },
 ]
 
