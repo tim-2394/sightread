@@ -1,5 +1,9 @@
 import { usePersistedState } from '@/features/persist'
-import { chordFingering } from '@/features/practice/chordFingering'
+import {
+  CHORD_KEYBOARD_FROM,
+  CHORD_KEYBOARD_TO,
+  chordFingering,
+} from '@/features/practice/chordFingering'
 import { HandPlacement } from '@/features/practice/HandPlacement'
 import type { FingerPlacement, PianoHand } from '@/features/practice/handPlacementGeometry'
 import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
@@ -44,8 +48,8 @@ type Feedback =
   | { kind: 'revealed' }
   | null
 
-const FROM = 48 // C3
-const TO = 83 // B5
+const FROM = CHORD_KEYBOARD_FROM
+const TO = CHORD_KEYBOARD_TO
 const TARGET_COLOR = '#8b5cf6'
 const GOAL = 8
 

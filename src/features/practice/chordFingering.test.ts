@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { chordFingering } from './chordFingering'
+import { chordMidi, CHORDS, chordSize, ROOTS, type ChordQuality } from '../theory/chords'
+import { CHORD_KEYBOARD_FROM, CHORD_KEYBOARD_TO, chordFingering } from './chordFingering'
+import { getHandShape, getKeyboardGeometry, type PianoHand } from './handPlacementGeometry'
+
+const HANDS: PianoHand[] = ['left', 'right']
+const QUALITIES = Object.keys(CHORDS) as ChordQuality[]
 
 describe('chordFingering', () => {
   test('uses the expected triad fingering in every position for either hand', () => {
@@ -26,8 +31,41 @@ describe('chordFingering', () => {
       [5, 3, 2, 1],
       [5, 3, 2, 1],
       [5, 4, 2, 1],
-      [5, 4, 3, 2],
+      [5, 4, 2, 1],
     ])
+  })
+
+  test('keeps every question note in range and gives it a finger badge', () => {
+    const keyboard = getKeyboardGeometry(CHORD_KEYBOARD_FROM, CHORD_KEYBOARD_TO)
+
+    for (const root of ROOTS) {
+      for (const quality of QUALITIES) {
+        for (let inversion = 0; inversion < chordSize(quality); inversion++) {
+          const notes = chordMidi(root, quality, inversion)
+
+          for (const hand of HANDS) {
+            const fingers = chordFingering(notes.length as 3 | 4, inversion, hand)
+            const placements = notes.map((note, index) => ({
+              note,
+              finger: fingers[index],
+              hand,
+            }))
+            const shape = getHandShape(hand, placements, keyboard)
+
+            expect(notes.every((note) => keyboard.keys.has(note))).toBe(true)
+            expect(shape?.fingertips.map((tip) => tip.note)).toEqual(notes)
+            for (const placement of placements) {
+              const badge = shape?.fingertips.find((tip) => tip.note === placement.note)
+              expect(badge?.finger).toBe(placement.finger)
+              expect(badge?.centerX).toBe(keyboard.keys.get(placement.note)?.centerX)
+              expect(badge!.centerX - 7.2).toBeGreaterThanOrEqual(0)
+              expect(badge!.centerX + 7.2).toBeLessThanOrEqual(keyboard.width)
+              expect(badge?.badgeY).toBeGreaterThan(0)
+            }
+          }
+        }
+      }
+    }
   })
 
   test('rejects an inversion outside the chord size', () => {
