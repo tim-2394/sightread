@@ -19,6 +19,8 @@ export type KeyboardProps = {
   labels?: boolean
   /** MIDI note -> short text (e.g. a finger number) drawn in a circle on the key. */
   badges?: ReadonlyMap<number, string>
+  /** Like `highlights`, but also wins over the pressed color. For right/wrong feedback. */
+  flash?: ReadonlyMap<number, string>
 }
 
 export const PRESSED_COLOR = '#f59e0b'
@@ -27,7 +29,7 @@ export const PRESSED_COLOR = '#f59e0b'
  * On-screen piano. Clicking or touching keys behaves like a MIDI keyboard:
  * it presses/releases notes on the shared midiState.
  */
-export function Keyboard({ from, to, highlights, labels, badges }: KeyboardProps) {
+export function Keyboard({ from, to, highlights, labels, badges, flash }: KeyboardProps) {
   const pressed = usePressedNotes()
   const held = useRef(new Map<number, number>()) // pointerId -> note
 
@@ -38,7 +40,7 @@ export function Keyboard({ from, to, highlights, labels, badges }: KeyboardProps
   for (let n = from; n <= to; n++) if (isBlack(n) && whiteIndex.has(n - 1)) blacks.push(n)
 
   const fillFor = (note: number, base: string) =>
-    pressed.has(note) ? PRESSED_COLOR : (highlights?.get(note) ?? base)
+    flash?.get(note) ?? (pressed.has(note) ? PRESSED_COLOR : (highlights?.get(note) ?? base))
 
   const handlers = (note: number) => ({
     onPointerDown: (e: React.PointerEvent) => {

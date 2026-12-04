@@ -1,3 +1,4 @@
+import { usePersistedState } from '@/features/persist'
 import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
 import { Keyboard } from '@/features/practice/Keyboard'
 import {
@@ -9,7 +10,9 @@ import {
   selectClass,
   Stats,
 } from '@/features/practice/ui'
+import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
 
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const FINGER_NAMES = ['', 'thumb', 'index finger', 'middle finger', 'ring finger', 'pinky']
@@ -19,6 +22,18 @@ const GOAL = 10
 
 type Hand = 'right' | 'left'
 type Mode = 'fingers' | 'find'
+
+type Level = { id: string; name: string; mode: Mode; hand: Hand; help: boolean }
+
+/** Passed in order. Each one is GOAL right answers in a row. */
+const LEVELS: Level[] = [
+  { id: 'right-help', name: 'Right hand', mode: 'fingers', hand: 'right', help: true },
+  { id: 'right', name: 'Right hand, no help', mode: 'fingers', hand: 'right', help: false },
+  { id: 'left-help', name: 'Left hand', mode: 'fingers', hand: 'left', help: true },
+  { id: 'left', name: 'Left hand, no help', mode: 'fingers', hand: 'left', help: false },
+  { id: 'find-help', name: 'Find the key', mode: 'find', hand: 'right', help: true },
+  { id: 'find', name: 'Find the key, no help', mode: 'find', hand: 'right', help: false },
+]
 
 /** Five-finger position: right thumb on C4, left pinky on C3. */
 function position(hand: Hand, startC: number): { note: number; finger: number }[] {
@@ -33,9 +48,12 @@ const noteName = (n: number) => NAMES[n % 12] + (Math.floor(n / 12) - 1)
 export default function HandsPage() {
   usePianoSound()
   useReleaseOnUnmount()
-  const [mode, setMode] = useState<Mode>('fingers')
-  const [hand, setHand] = useState<Hand>('right')
-  const [showHelp, setShowHelp] = useState(true)
+  const [passed, setPassed] = usePersistedState<string[]>('handsPassed', [])
+  // Start at the first level that is not passed yet.
+  const [first] = useState(() => LEVELS.find((l) => !passed.includes(l.id)) ?? LEVELS[0])
+  const [mode, setMode] = useState<Mode>(first.mode)
+  const [hand, setHand] = useState<Hand>(first.hand)
+  const [showHelp, setShowHelp] = useState(first.help)
 
   const startC = hand === 'right' ? 60 : 48
   const pos = useMemo(() => position(hand, startC), [hand, startC])
@@ -54,7 +72,37 @@ export default function HandsPage() {
   const [target, setTarget] = useState<number>(() => 60)
   const [streak, setStreak] = useState(0)
   const [best, setBest] = useState(0)
-  const [message, setMessage] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<{ ok: boolean; note: number; text: string } | null>(null)
+  // The key that was just played, colored green or red.
+  const [flash, setFlash] = useState<ReadonlyMap<number, string>>()
+
+  // Green fades quickly so it doesn't hide the next target. Red stays until the next key.
+  // Nothing waits for this: the next note can be played right away.
+  useEffect(() => {
+    if (!feedback) return setFlash(undefined)
+    setFlash(new Map([[feedback.note, feedback.ok ? '#86efac' : '#fca5a5']]))
+    if (!feedback.ok) return
+    const t = setTimeout(() => setFlash(undefined), 400)
+    return () => clearTimeout(t)
+  }, [feedback])
+
+  const level = LEVELS.find(
+    (l) => l.mode === mode && l.help === showHelp && (mode === 'find' || l.hand === hand),
+  )!
+  const levelIndex = LEVELS.indexOf(level)
+  const nextLevel = LEVELS[levelIndex + 1]
+
+  useEffect(() => {
+    if (streak >= GOAL && !passed.includes(level.id)) setPassed([...passed, level.id])
+  }, [streak, level.id, passed, setPassed])
+
+  function goToLevel(l: Level) {
+    setMode(l.mode)
+    setHand(l.hand)
+    setShowHelp(l.help)
+    setStreak(0)
+    setFeedback(null)
+  }
 
   // A new practice mode or hand needs a fresh target inside its range.
   useEffect(() => {
@@ -64,7 +112,7 @@ export default function HandsPage() {
 
   function next() {
     setTarget(pick())
-    setMessage(null)
+    setFeedback(null)
   }
 
   useNoteEvents((e) => {
@@ -75,14 +123,19 @@ export default function HandsPage() {
         setBest((b) => Math.max(b, n))
         return n
       })
-      setMessage('Correct!')
+      setFeedback({ ok: true, note: e.note, text: 'Correct!' })
       setTarget(pick())
     } else {
       setStreak(0)
-      setMessage(`That was ${noteName(e.note)}. Look for ${noteName(target)}.`)
+      setFeedback({
+        ok: false,
+        note: e.note,
+        text: `Wrong: that was ${noteName(e.note)}. Look for ${noteName(target)}.`,
+      })
     }
   })
 
+  const wrong = feedback?.ok === false
   const finger = pos.find((p) => p.note === target)?.finger
   const badges = useMemo(
     () =>
@@ -106,6 +159,24 @@ export default function HandsPage() {
           in a row: one finger per key, with no jumping around. This is the{' '}
           <b>five-finger position</b>, and almost every beginner song starts here.
         </p>
+        <div className="mb-4 flex flex-wrap gap-2">
+          {LEVELS.map((l, i) => (
+            <button
+              key={l.id}
+              onClick={() => goToLevel(l)}
+              className={clsx(
+                'rounded-lg border px-3 py-1.5 text-sm transition',
+                l.id === level.id
+                  ? 'border-violet-600 bg-violet-600 text-white'
+                  : passed.includes(l.id)
+                    ? 'border-green-600 bg-green-50 text-green-800'
+                    : 'border-gray-300 bg-white text-gray-700 hover:border-violet-500',
+              )}
+            >
+              {passed.includes(l.id) ? '✓' : i + 1} {l.name}
+            </button>
+          ))}
+        </div>
         <div className="mb-4 flex flex-wrap items-end gap-4">
           <Field label="Practice">
             <select
@@ -114,7 +185,7 @@ export default function HandsPage() {
               onChange={(e) => {
                 setMode(e.target.value as Mode)
                 setStreak(0)
-                setMessage(null)
+                setFeedback(null)
               }}
             >
               <option value="fingers">Five-finger position</option>
@@ -129,7 +200,7 @@ export default function HandsPage() {
                 onChange={(e) => {
                   setHand(e.target.value as Hand)
                   setStreak(0)
-                  setMessage(null)
+                  setFeedback(null)
                 }}
               >
                 <option value="right">Right hand (C4 to G4)</option>
@@ -141,25 +212,65 @@ export default function HandsPage() {
             <input
               type="checkbox"
               checked={showHelp}
-              onChange={(e) => setShowHelp(e.target.checked)}
+              onChange={(e) => {
+                setShowHelp(e.target.checked)
+                setStreak(0)
+                setFeedback(null)
+              }}
             />
             {mode === 'fingers' ? 'Show finger numbers' : 'Show the key'}
           </label>
         </div>
 
-        <div className="mb-4 rounded-lg bg-violet-50 p-4 text-center">
-          <div className="text-sm text-gray-600">Press</div>
-          <div className="text-4xl font-bold text-violet-800">{noteName(target)}</div>
+        <div
+          className={clsx(
+            'mb-4 rounded-lg p-4 text-center',
+            wrong ? 'bg-red-100 text-red-900' : 'bg-violet-50 text-gray-700',
+          )}
+        >
+          <div className="text-sm">Press</div>
+          <div className={clsx('text-4xl font-bold', !wrong && 'text-violet-800')}>
+            {noteName(target)}
+          </div>
           {mode === 'fingers' && finger && (
-            <div className="text-gray-700">
+            <div>
               with finger <b>{finger}</b> ({FINGER_NAMES[finger]},{' '}
               {hand === 'right' ? 'right' : 'left'} hand)
             </div>
           )}
-          <div className="mt-1 h-6 text-sm font-medium text-gray-700">{message}</div>
+          <div
+            aria-live="polite"
+            className={clsx('mt-1 min-h-7 text-lg font-bold', feedback?.ok && 'text-green-700')}
+          >
+            {feedback?.text}
+          </div>
         </div>
 
-        <Keyboard from={FROM} to={TO} highlights={highlights} badges={badges} labels />
+        {streak >= GOAL && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-green-100 p-3 font-medium text-green-800">
+            <span>
+              Level {levelIndex + 1} passed: {GOAL} in a row.
+            </span>
+            {nextLevel ? (
+              <button className={buttonClass} onClick={() => goToLevel(nextLevel)}>
+                Next: {nextLevel.name}
+              </button>
+            ) : (
+              <Link className={clsx(buttonClass, 'no-underline')} to="/rhythm">
+                Next: Rhythm
+              </Link>
+            )}
+          </div>
+        )}
+
+        <Keyboard
+          from={FROM}
+          to={TO}
+          highlights={highlights}
+          badges={badges}
+          flash={flash}
+          labels
+        />
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <Stats
@@ -185,11 +296,6 @@ export default function HandsPage() {
             </button>
           </div>
         </div>
-        {streak >= GOAL && (
-          <p className="mt-3 rounded-lg bg-green-100 p-3 font-medium text-green-800">
-            {GOAL} in a row. Try it with the help turned off.
-          </p>
-        )}
       </Panel>
       <Panel title="Hand shape">
         <ul className="list-disc space-y-1 pl-5 text-gray-700">
