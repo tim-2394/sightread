@@ -31,8 +31,27 @@ describe('getHandShape', () => {
   test('returns a fingertip anchored at a black key center', () => {
     const keyboard = getKeyboardGeometry(60, 71)
     const shape = getHandShape('right', [{ note: 61, finger: 1, hand: 'right' }], keyboard)!
-    expect(shape.fingers[0].centerX).toBe(keyboard.keys.get(61)!.centerX)
-    expect(shape.fingers[0].badgeY).toBe(66)
+    expect(shape.fingertips[0].centerX).toBe(keyboard.keys.get(61)!.centerX)
+    expect(shape.fingertips[0].tipY).toBe(64)
+    expect(shape.fingertips[0].badgeY).toBe(70)
+  })
+
+  test('draws one continuous silhouette with a wrist below the keys', () => {
+    const keyboard = getKeyboardGeometry(60, 71)
+    const placements = [60, 62, 64, 65, 67].map((note, i) => ({
+      note,
+      finger: i + 1,
+      hand: 'right' as const,
+    }))
+    const shape = getHandShape('right', placements, keyboard)!
+    expect(shape.outlinePath.match(/M/g)).toHaveLength(1)
+    expect(shape.outlinePath).toContain('199')
+    expect(shape.fingertips.find((tip) => tip.finger === 3)?.tipY).toBeLessThan(
+      shape.fingertips.find((tip) => tip.finger === 2)!.tipY,
+    )
+    expect(shape.fingertips.find((tip) => tip.finger === 5)?.tipY).toBeGreaterThan(
+      shape.fingertips.find((tip) => tip.finger === 2)!.tipY,
+    )
   })
 
   test('places the right thumb toward low notes and the left thumb toward high notes', () => {
@@ -53,7 +72,11 @@ describe('getHandShape', () => {
       ],
       keyboard,
     )!
-    expect(right.fingers[0].baseX).toBeGreaterThan(right.fingers[0].centerX)
-    expect(left.fingers[1].baseX).toBeLessThan(left.fingers[1].centerX)
+    expect(right.fingertips.find((tip) => tip.finger === 1)!.centerX).toBeLessThan(
+      right.fingertips.find((tip) => tip.finger === 2)!.centerX,
+    )
+    expect(left.fingertips.find((tip) => tip.finger === 1)!.centerX).toBeGreaterThan(
+      left.fingertips.find((tip) => tip.finger === 2)!.centerX,
+    )
   })
 })

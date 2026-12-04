@@ -66,7 +66,7 @@ export function Keyboard({ from, to, highlights, labels, badges, flash }: Keyboa
   return (
     <svg
       viewBox={`0 0 ${geometry.width} ${KEYBOARD_HEIGHT}`}
-      className="w-full touch-none select-none"
+      className="block w-full touch-none select-none"
       role="group"
       aria-label="Piano keyboard"
     >
