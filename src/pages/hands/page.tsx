@@ -13,61 +13,38 @@ import {
 import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import {
+  firstUnpassed,
+  FROM,
+  GOAL,
+  levelFor,
+  levelPlacements,
+  LEVELS,
+  migratePassed,
+  nextTarget,
+  TO,
+  type Hand,
+  type Level,
+  type Mode,
+} from './levels'
 
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const FINGER_NAMES = ['', 'thumb', 'index finger', 'middle finger', 'ring finger', 'pinky']
-const FROM = 48 // C3
-const TO = 71 // B4
-const GOAL = 10
-
-type Hand = 'right' | 'left'
-type Mode = 'fingers' | 'find'
-
-type Level = { id: string; name: string; mode: Mode; hand: Hand; help: boolean }
-
-/** Passed in order. Each one is GOAL right answers in a row. */
-const LEVELS: Level[] = [
-  { id: 'right-help', name: 'Right hand', mode: 'fingers', hand: 'right', help: true },
-  { id: 'right', name: 'Right hand, no help', mode: 'fingers', hand: 'right', help: false },
-  { id: 'left-help', name: 'Left hand', mode: 'fingers', hand: 'left', help: true },
-  { id: 'left', name: 'Left hand, no help', mode: 'fingers', hand: 'left', help: false },
-  { id: 'find-help', name: 'Find the key', mode: 'find', hand: 'right', help: true },
-  { id: 'find', name: 'Find the key, no help', mode: 'find', hand: 'right', help: false },
-]
-
-/** Five-finger position: right thumb on C4, left pinky on C3. */
-function position(hand: Hand, startC: number): { note: number; finger: number }[] {
-  return [0, 2, 4, 5, 7].map((semi, i) => ({
-    note: startC + semi,
-    finger: hand === 'right' ? i + 1 : 5 - i,
-  }))
-}
 
 const noteName = (n: number) => NAMES[n % 12] + (Math.floor(n / 12) - 1)
 
 export default function HandsPage() {
   usePianoSound()
   useReleaseOnUnmount()
-  const [passed, setPassed] = usePersistedState<string[]>('handsPassed', [])
-  // Start at the first level that is not passed yet.
-  const [first] = useState(() => LEVELS.find((l) => !passed.includes(l.id)) ?? LEVELS[0])
-  const [mode, setMode] = useState<Mode>(first.mode)
-  const [hand, setHand] = useState<Hand>(first.hand)
-  const [showHelp, setShowHelp] = useState(first.help)
+  const [stored, setPassed] = usePersistedState<string[]>('handsPassed', [])
+  // Saves hold level ids. `migratePassed` marks the new sub-steps they imply as passed.
+  const passed = useMemo(() => migratePassed(stored), [stored])
+  const [levelId, setLevelId] = useState(() => firstUnpassed(passed).id)
+  const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0]
+  const { mode, hand, help: showHelp } = level
 
-  const startC = hand === 'right' ? 60 : 48
-  const pos = useMemo(() => position(hand, startC), [hand, startC])
-
-  const pick = (): number =>
-    mode === 'fingers'
-      ? pos[Math.floor(Math.random() * pos.length)].note
-      : // Any white key between C3 and B4.
-        (() => {
-          const whites = Array.from({ length: TO - FROM + 1 }, (_, i) => FROM + i).filter(
-            (n) => ![1, 3, 6, 8, 10].includes(n % 12),
-          )
-          return whites[Math.floor(Math.random() * whites.length)]
-        })()
+  const placements = useMemo(() => levelPlacements(level), [level])
+  const pick = () => nextTarget(level)
 
   const [target, setTarget] = useState<number>(() => 60)
   const [streak, setStreak] = useState(0)
@@ -86,9 +63,6 @@ export default function HandsPage() {
     return () => clearTimeout(t)
   }, [feedback])
 
-  const level = LEVELS.find(
-    (l) => l.mode === mode && l.help === showHelp && (mode === 'find' || l.hand === hand),
-  )!
   const levelIndex = LEVELS.indexOf(level)
   const nextLevel = LEVELS[levelIndex + 1]
 
@@ -96,19 +70,17 @@ export default function HandsPage() {
     if (streak >= GOAL && !passed.includes(level.id)) setPassed([...passed, level.id])
   }, [streak, level.id, passed, setPassed])
 
-  function goToLevel(l: Level) {
-    setMode(l.mode)
-    setHand(l.hand)
-    setShowHelp(l.help)
+  function goTo(l: Level) {
+    setLevelId(l.id)
     setStreak(0)
     setFeedback(null)
   }
 
-  // A new practice mode or hand needs a fresh target inside its range.
+  // A new level needs a fresh target inside its range.
   useEffect(() => {
     setTarget(pick())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, hand])
+  }, [level.id])
 
   function next() {
     setTarget(pick())
@@ -136,20 +108,20 @@ export default function HandsPage() {
   })
 
   const wrong = feedback?.ok === false
-  const finger = pos.find((p) => p.note === target)?.finger
+  const placement = placements.find((p) => p.note === target)
   const badges = useMemo(
     () =>
       mode === 'fingers' && showHelp
-        ? new Map(pos.map((p) => [p.note, String(p.finger)]))
+        ? new Map(placements.map((p) => [p.note, String(p.finger)]))
         : undefined,
-    [mode, showHelp, pos],
+    [mode, showHelp, placements],
   )
   const highlights = useMemo(() => {
     const m = new Map<number, string>()
-    if (mode === 'fingers') pos.forEach((p) => m.set(p.note, '#bfdbfe'))
+    if (mode === 'fingers') placements.forEach((p) => m.set(p.note, '#bfdbfe'))
     if (mode === 'find' && showHelp) m.set(target, '#bbf7d0')
     return m
-  }, [mode, pos, showHelp, target])
+  }, [mode, placements, showHelp, target])
 
   return (
     <PracticeShell>
@@ -163,7 +135,7 @@ export default function HandsPage() {
           {LEVELS.map((l, i) => (
             <button
               key={l.id}
-              onClick={() => goToLevel(l)}
+              onClick={() => goTo(l)}
               className={clsx(
                 'rounded-lg border px-3 py-1.5 text-sm transition',
                 l.id === level.id
@@ -182,11 +154,7 @@ export default function HandsPage() {
             <select
               className={selectClass}
               value={mode}
-              onChange={(e) => {
-                setMode(e.target.value as Mode)
-                setStreak(0)
-                setFeedback(null)
-              }}
+              onChange={(e) => goTo(levelFor(e.target.value as Mode, hand, showHelp))}
             >
               <option value="fingers">Five-finger position</option>
               <option value="find">Find the key</option>
@@ -197,14 +165,11 @@ export default function HandsPage() {
               <select
                 className={selectClass}
                 value={hand}
-                onChange={(e) => {
-                  setHand(e.target.value as Hand)
-                  setStreak(0)
-                  setFeedback(null)
-                }}
+                onChange={(e) => goTo(levelFor(mode, e.target.value as Hand, showHelp))}
               >
                 <option value="right">Right hand (C4 to G4)</option>
                 <option value="left">Left hand (C3 to G3)</option>
+                <option value="both">Both hands</option>
               </select>
             </Field>
           )}
@@ -212,11 +177,7 @@ export default function HandsPage() {
             <input
               type="checkbox"
               checked={showHelp}
-              onChange={(e) => {
-                setShowHelp(e.target.checked)
-                setStreak(0)
-                setFeedback(null)
-              }}
+              onChange={(e) => goTo(levelFor(mode, hand, e.target.checked))}
             />
             {mode === 'fingers' ? 'Show finger numbers' : 'Show the key'}
           </label>
@@ -232,10 +193,10 @@ export default function HandsPage() {
           <div className={clsx('text-4xl font-bold', !wrong && 'text-violet-800')}>
             {noteName(target)}
           </div>
-          {mode === 'fingers' && finger && (
+          {mode === 'fingers' && placement && (
             <div>
-              with finger <b>{finger}</b> ({FINGER_NAMES[finger]},{' '}
-              {hand === 'right' ? 'right' : 'left'} hand)
+              with finger <b>{placement.finger}</b> ({FINGER_NAMES[placement.finger]},{' '}
+              {placement.hand} hand)
             </div>
           )}
           <div
@@ -252,7 +213,7 @@ export default function HandsPage() {
               Level {levelIndex + 1} passed: {GOAL} in a row.
             </span>
             {nextLevel ? (
-              <button className={buttonClass} onClick={() => goToLevel(nextLevel)}>
+              <button className={buttonClass} onClick={() => goTo(nextLevel)}>
                 Next: {nextLevel.name}
               </button>
             ) : (
