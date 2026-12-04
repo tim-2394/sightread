@@ -8,6 +8,10 @@ export type NoteResult = {
 }
 export type ScoredNotes = { notes: NoteResult[]; extras: number }
 
+export function isAcceptedPress(timeMs: number, firstOnsetMs: number, windowMs = 180): boolean {
+  return timeMs >= firstOnsetMs - windowMs
+}
+
 export function isGood(note: NoteResult, windowMs = 180): boolean {
   const durationWindow = Math.max(windowMs, note.expectedDurationMs * 0.25)
   return (

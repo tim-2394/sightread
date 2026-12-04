@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { isGood, isPass, scoreNotes } from './scoring'
+import { isAcceptedPress, isGood, isPass, scoreNotes } from './scoring'
 
 describe('scoreNotes', () => {
   test('matches each onset once and reports duration error', () => {
@@ -49,5 +49,11 @@ describe('scoreNotes', () => {
     expect(
       isGood({ expectedMs: 0, expectedDurationMs: 800, offsetMs: 0, durationErrorMs: -220 }),
     ).toBe(false)
+  })
+
+  test('accepts early presses inside the first onset window but ignores earlier count-in taps', () => {
+    expect(isAcceptedPress(950, 1000, 180)).toBe(true)
+    expect(isAcceptedPress(820, 1000, 180)).toBe(true)
+    expect(isAcceptedPress(819, 1000, 180)).toBe(false)
   })
 })

@@ -14,7 +14,7 @@ import { useLazyStableRef } from '@/hooks'
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { isGood, isPass, scoreNotes, TimedNote } from './scoring'
+import { isAcceptedPress, isGood, isPass, scoreNotes, TimedNote } from './scoring'
 
 type Pattern = {
   id: string
@@ -168,7 +168,10 @@ export default function RhythmPage() {
     const time = performance.now() - runRef.current.startAt
     if (event.type === 'down') {
       const beatMs = 60000 / runRef.current.bpm
-      if (time >= COUNT_IN * beatMs && !held.current.has(`midi:${event.note}`)) {
+      if (
+        isAcceptedPress(time, COUNT_IN * beatMs, WINDOW_MS) &&
+        !held.current.has(`midi:${event.note}`)
+      ) {
         held.current.set(`midi:${event.note}`, time)
       }
     } else {
@@ -188,7 +191,10 @@ export default function RhythmPage() {
     if (wasDown) return
     piano.playNote(60, 80)
     const time = performance.now() - runRef.current.startAt
-    if (runRef.current.active && time >= COUNT_IN * (60000 / runRef.current.bpm)) {
+    if (
+      runRef.current.active &&
+      isAcceptedPress(time, COUNT_IN * (60000 / runRef.current.bpm), WINDOW_MS)
+    ) {
       held.current.set('virtual', time)
     }
   }
