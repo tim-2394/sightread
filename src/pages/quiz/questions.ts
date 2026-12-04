@@ -1,3 +1,5 @@
+import { emptyRows, pad, Pattern, TrackId } from '@/features/beats/pattern'
+import { getPreset } from '@/features/beats/presets'
 import {
   chordMidi,
   chordName,
@@ -22,6 +24,9 @@ export type Category =
   | 'scales'
   | 'ear'
   | 'taptempo'
+  | 'drumsound'
+  | 'groove'
+  | 'rebuild'
 
 export const CATEGORIES: { id: Category; label: string; blurb: string }[] = [
   { id: 'notes', label: 'Read notes', blurb: 'Name the note on the staff' },
@@ -34,6 +39,9 @@ export const CATEGORIES: { id: Category; label: string; blurb: string }[] = [
   { id: 'scales', label: 'Scales', blurb: 'Which note belongs in the scale' },
   { id: 'ear', label: 'Ear training', blurb: 'Higher or lower, major or minor' },
   { id: 'taptempo', label: 'Tap the tempo', blurb: 'Listen, then tap the same speed' },
+  { id: 'drumsound', label: 'Name that drum', blurb: 'Kick, snare, clap or hat?' },
+  { id: 'groove', label: 'Beat styles', blurb: 'Name the style, straight or swung' },
+  { id: 'rebuild', label: 'Rebuild the beat', blurb: 'Hear a drum pattern, then enter it' },
 ]
 
 export type Visual =
@@ -42,6 +50,8 @@ export type Visual =
   | { kind: 'clicks'; bpm: number }
   /** Notes to play for the ear. `at` is the start in ms from the beginning. */
   | { kind: 'sound'; notes: { midi: number; at: number }[] }
+  /** A drum pattern to hear. `stepBeats` is the length of one step in beats. */
+  | { kind: 'drums'; pattern: Pattern; loops: number; stepBeats?: number }
   | { kind: 'none' }
 
 export type Answer =
@@ -50,6 +60,12 @@ export type Answer =
   | { type: 'play'; pcs: number[]; label: string }
   /** Tap at the tempo you heard. */
   | { type: 'tap'; bpm: number }
+  /** Fill in a step grid. Locked rows are shown as hints, the others must match `target`. */
+  | {
+      type: 'grid'
+      steps: number
+      rows: { track: TrackId; label: string; target: string; locked: boolean }[]
+    }
 
 export type Question = {
   category: Category
@@ -370,6 +386,145 @@ function tapTempoQuestion(rng: Rng): Question {
   }
 }
 
+// ---- Beat making ----
+const DRUMS: { track: TrackId; name: string; tell: string }[] = [
+  { track: 'kick', name: 'Kick', tell: 'a deep, low thump' },
+  { track: 'snare', name: 'Snare', tell: 'a sharp crack with a noisy rattle' },
+  { track: 'clap', name: 'Clap', tell: 'a few quick bursts of noise' },
+  { track: 'hat', name: 'Closed hi-hat', tell: 'a short, bright tick' },
+  { track: 'open', name: 'Open hi-hat', tell: 'a bright hiss that rings out' },
+  { track: 'rim', name: 'Rim', tell: 'a dry, wooden click' },
+]
+
+function drumPattern(
+  rows: Partial<Record<TrackId, string>>,
+  extra: Partial<Pattern> = {},
+): Pattern {
+  const all = emptyRows()
+  for (const [k, v] of Object.entries(rows)) all[k as TrackId] = pad(v as string)
+  return { bpm: 90, swing: 50, steps: 16, bassNote: 29, rows: all, ...extra }
+}
+
+function drumSoundQuestion(rng: Rng): Question {
+  const drum = pick(DRUMS, rng)
+  const wrong = shuffle(
+    DRUMS.filter((d) => d !== drum),
+    rng,
+  ).map((d) => d.name)
+  return {
+    category: 'drumsound',
+    prompt: 'Which drum is this?',
+    visual: {
+      kind: 'drums',
+      pattern: drumPattern({ [drum.track]: 'x.x.' }, { bpm: 70, steps: 4 }),
+      loops: 1,
+    },
+    answer: choice(drum.name, wrong, rng),
+    explanation: `${drum.name}: ${drum.tell}.`,
+  }
+}
+
+const STYLES = [
+  {
+    preset: 'boom-bap',
+    name: 'Boom bap',
+    tell: 'Medium-slow tempo, a kick and snare backbeat, a lazy swung feel.',
+  },
+  {
+    preset: 'trap',
+    name: 'Trap',
+    tell: 'Fast hi-hats, but the snare only hits once per bar, so it feels half as fast.',
+  },
+  {
+    preset: 'house',
+    name: 'House',
+    tell: 'A kick on every beat ("four on the floor") with hats between the kicks.',
+  },
+  {
+    preset: 'slow-pulse',
+    name: 'Ambient',
+    tell: 'Very slow and sparse, with soft hits and a lot of space.',
+  },
+]
+
+function groovesQuestion(rng: Rng): Question {
+  if (rng() < 0.5) {
+    const style = pick(STYLES, rng)
+    return {
+      category: 'groove',
+      prompt: 'Which style is this beat?',
+      visual: { kind: 'drums', pattern: getPreset(style.preset)!.pattern, loops: 2 },
+      answer: choice(
+        style.name,
+        STYLES.map((s) => s.name),
+        rng,
+      ),
+      explanation: `${style.name}. ${style.tell}`,
+    }
+  }
+  const swung = rng() < 0.5
+  return {
+    category: 'groove',
+    prompt: 'Are these hi-hats straight or swung?',
+    visual: {
+      kind: 'drums',
+      pattern: drumPattern(
+        {
+          hat: 'xoxoxoxoxoxoxoxo',
+          snare: '....x.......x...',
+          kick: 'x.......x.......',
+        },
+        { bpm: 80, swing: swung ? 62 : 50 },
+      ),
+      loops: 2,
+    },
+    answer: choice(swung ? 'Swung' : 'Straight', ['Straight', 'Swung'], rng),
+    explanation: swung
+      ? 'Swung: every second hat lands a little late, which gives a bouncy, rolling feel.'
+      : 'Straight: the hats are perfectly even, like a metronome.',
+  }
+}
+
+const EIGHTHS = ['1', '&', '2', '&', '3', '&', '4', '&']
+
+function rebuildQuestion(rng: Rng): Question {
+  const snare = Array(8).fill('.')
+  snare[2] = snare[6] = 'x'
+  const kick = Array(8).fill('.')
+  kick[0] = 'x'
+  const extras = shuffle([3, 4, 5, 7], rng).slice(0, 1 + Math.floor(rng() * 2))
+  for (const i of extras) kick[i] = 'x'
+  const rows = { hat: 'xxxxxxxx', snare: snare.join(''), kick: kick.join('') }
+  // Half the time the snare is given and only the kick is missing.
+  const lockSnare = rng() < 0.5
+  return {
+    category: 'rebuild',
+    prompt: lockSnare ? 'Find the kick pattern' : 'Rebuild the kick and snare',
+    visual: {
+      kind: 'drums',
+      pattern: drumPattern(rows, { bpm: 80, steps: 8 }),
+      loops: 2,
+      stepBeats: 0.5,
+    },
+    answer: {
+      type: 'grid',
+      steps: 8,
+      rows: [
+        { track: 'hat', label: 'Hat', target: rows.hat, locked: true },
+        { track: 'snare', label: 'Snare', target: rows.snare, locked: lockSnare },
+        { track: 'kick', label: 'Kick', target: rows.kick, locked: false },
+      ],
+    },
+    explanation: `Steps are 8th notes (${EIGHTHS.join(' ')}). Snare: ${hits(rows.snare)}. Kick: ${hits(rows.kick)}.`,
+  }
+}
+
+const hits = (row: string) =>
+  row
+    .split('')
+    .flatMap((c, i) => (c === 'x' ? [EIGHTHS[i]] : []))
+    .join(', ')
+
 const GENERATORS: Record<Category, (rng: Rng) => Question> = {
   notes: notesQuestion,
   clef: clefQuestion,
@@ -381,6 +536,9 @@ const GENERATORS: Record<Category, (rng: Rng) => Question> = {
   scales: scalesQuestion,
   ear: earQuestion,
   taptempo: tapTempoQuestion,
+  drumsound: drumSoundQuestion,
+  groove: groovesQuestion,
+  rebuild: rebuildQuestion,
 }
 
 /** A random question from one of the enabled categories, avoiding `previous` category if possible. */

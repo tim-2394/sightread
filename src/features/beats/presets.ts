@@ -3,7 +3,7 @@ import { emptyRows, pad, Pattern, TrackId } from './pattern'
 export type Preset = {
   id: string
   name: string
-  genre: 'Rap' | 'Ambient' | 'Experimental' | 'Rock'
+  genre: 'Rap' | 'House' | 'Ambient' | 'Experimental' | 'Rock'
   pattern: Pattern
 }
 
@@ -87,6 +87,17 @@ export const PRESETS: Preset[] = [
       hat: 'x...x...x.o.x...',
       clap: '........x.......',
       bass: 'x.....x.....x...',
+    },
+  ),
+  preset(
+    'house',
+    'Four on the floor',
+    'House',
+    { bpm: 124 },
+    {
+      open: '..x...x...x...x.',
+      clap: '....x.......x...',
+      kick: 'x...x...x...x...',
     },
   ),
   preset(

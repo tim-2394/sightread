@@ -27,6 +27,11 @@ describe('quiz questions', () => {
           expect(new Set(choices).size).toBe(choices.length)
           expect(correct).toBeGreaterThanOrEqual(0)
           expect(correct).toBeLessThan(choices.length)
+        } else if (q.answer.type === 'grid') {
+          const editable = q.answer.rows.filter((r) => !r.locked)
+          expect(editable.length).toBeGreaterThan(0)
+          for (const r of q.answer.rows) expect(r.target.length).toBe(q.answer.steps)
+          for (const r of editable) expect(r.target).toContain('x')
         } else if (q.answer.type === 'play') {
           expect(q.answer.pcs.length).toBeGreaterThan(0)
         } else {
@@ -35,6 +40,19 @@ describe('quiz questions', () => {
       }
     })
   }
+
+  test('drum questions have something to hear', () => {
+    const rng = mulberry32(3)
+    for (const id of ['drumsound', 'groove', 'rebuild'] as const) {
+      for (let i = 0; i < 100; i++) {
+        const { visual } = makeQuestion([id], rng)
+        if (visual.kind !== 'drums') throw new Error('expected drums')
+        const { steps, rows } = visual.pattern
+        const audible = Object.values(rows).some((r) => /[xo]/.test(r.slice(0, steps)))
+        expect(audible).toBe(true)
+      }
+    }
+  })
 
   test('does not repeat a category back to back when several are enabled', () => {
     const rng = mulberry32(7)

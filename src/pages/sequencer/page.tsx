@@ -26,7 +26,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 const BASS_NOTES = Array.from({ length: 24 }, (_, i) => 24 + i) // C1 to B2
-const GENRES = ['Rap', 'Ambient', 'Experimental', 'Rock'] as const
+const GENRES = ['Rap', 'House', 'Ambient', 'Experimental', 'Rock'] as const
 
 const DEFAULT = getPreset('boom-bap')!.pattern
 
@@ -104,7 +104,11 @@ export default function SequencerPage() {
     const c = nextCell(pattern.rows[track][i])
     update({ rows: { ...pattern.rows, [track]: setCell(pattern.rows[track], i, c) } })
     if (c !== '.' && !playing) {
-      getMachine().audition(track, latest.current, c === 'x' ? 100 : 50)
+      getMachine().audition(track, {
+        velocity: c === 'x' ? 100 : 50,
+        bassNote: pattern.bassNote,
+        grit,
+      })
     }
   }
 

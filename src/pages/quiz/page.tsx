@@ -1,3 +1,5 @@
+import { getSharedMachine } from '@/features/beats/engine'
+import { Pattern, TrackId } from '@/features/beats/pattern'
 import midiState from '@/features/midi'
 import { usePersistedState } from '@/features/persist'
 import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
@@ -16,7 +18,7 @@ import { useLazyStableRef } from '@/hooks'
 import clsx from 'clsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Staff } from '../learn/Staff'
-import { CATEGORIES, Category, makeQuestion, Question } from './questions'
+import { Answer, CATEGORIES, Category, makeQuestion, Question } from './questions'
 
 type Settings = { categories: Category[]; count: number }
 type Stats = Partial<Record<Category, { right: number; total: number }>>
@@ -112,7 +114,7 @@ export default function QuizPage() {
       <Panel title="Quiz">
         <p className="mb-4 max-w-prose text-gray-700">
           Random questions from everything you have learned: reading notes, clefs, rhythm, tempo,
-          keys, chords and scales. Pick what to include.
+          keys, chords, scales and beat making. Pick what to include.
         </p>
         <div className="mb-5 grid gap-2 sm:grid-cols-2">
           {CATEGORIES.map((c) => {
@@ -300,6 +302,13 @@ function Asking(props: {
       )}
       {question.visual.kind === 'clicks' && <Clicks bpm={question.visual.bpm} />}
       {question.visual.kind === 'sound' && <Listen notes={question.visual.notes} />}
+      {question.visual.kind === 'drums' && (
+        <DrumListen
+          pattern={question.visual.pattern}
+          loops={question.visual.loops}
+          stepBeats={question.visual.stepBeats}
+        />
+      )}
 
       {answer.type === 'choice' ? (
         <div className="grid gap-2 sm:grid-cols-2">
@@ -326,6 +335,15 @@ function Asking(props: {
             )
           })}
         </div>
+      ) : answer.type === 'grid' ? (
+        <GridAnswer
+          answer={answer}
+          result={result}
+          onCheck={(ok, text) => {
+            setPlayed(text)
+            resolve(ok)
+          }}
+        />
       ) : answer.type === 'tap' ? (
         <>
           <p className="mb-2 text-sm text-gray-600">
@@ -429,6 +447,131 @@ function Clicks({ bpm }: { bpm: number }) {
           />
         ))}
       </div>
+    </div>
+  )
+}
+
+/** Plays a drum pattern, once on show and again on request. */
+function DrumListen(props: { pattern: Pattern; loops: number; stepBeats?: number }) {
+  const [playing, setPlaying] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  function play() {
+    clearTimeout(timer.current)
+    const ms = getSharedMachine().playPattern(props.pattern, {
+      loops: props.loops,
+      stepBeats: props.stepBeats,
+    })
+    setPlaying(true)
+    timer.current = setTimeout(() => setPlaying(false), ms)
+  }
+  useEffect(() => {
+    play()
+    return () => clearTimeout(timer.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return (
+    <div className="mb-4 flex items-center gap-4 rounded-lg bg-violet-50 p-4">
+      <button className={buttonClass} disabled={playing} onClick={play}>
+        ▶ Hear again
+      </button>
+      <span className="text-sm text-gray-600">
+        {playing ? 'Listening…' : 'Listen as often as you like.'}
+      </span>
+    </div>
+  )
+}
+
+const BEAT_LABELS = ['1', '&', '2', '&', '3', '&', '4', '&']
+
+/** Click squares to enter a pattern. Locked rows are hints. Hear the beat again with the button above. */
+function GridAnswer(props: {
+  answer: Extract<Answer, { type: 'grid' }>
+  result: 'right' | 'wrong' | null
+  onCheck: (correct: boolean, text: string) => void
+}) {
+  const { answer, result } = props
+  const [cells, setCells] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      answer.rows.map((r) => [r.track, r.locked ? r.target : '.'.repeat(answer.steps)]),
+    ),
+  )
+
+  function toggle(track: string, i: number) {
+    if (result) return
+    const row = cells[track]
+    const c = row[i] === 'x' ? '.' : 'x'
+    setCells({ ...cells, [track]: row.slice(0, i) + c + row.slice(i + 1) })
+    getSharedMachine().audition(track as TrackId)
+  }
+
+  function check() {
+    const editable = answer.rows.filter((r) => !r.locked)
+    const ok = editable.every((r) => cells[r.track] === r.target)
+    props.onCheck(ok, 'Wrong squares are marked: red = should be empty, amber = missing.')
+  }
+
+  return (
+    <div className="mb-2">
+      <p className="mb-3 text-sm text-gray-600">
+        Click the squares where you hear a hit. The numbers show the beat, and each beat is split in
+        two (1 &amp; 2 &amp; 3 &amp; 4 &amp;). Grey rows are given.
+      </p>
+      <div className="overflow-x-auto">
+        <div className="flex min-w-max flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <span className="w-14 shrink-0" />
+            <div className="flex gap-1">
+              {Array.from({ length: answer.steps }, (_, i) => (
+                <span key={i} className="w-9 text-center text-xs text-gray-500">
+                  {BEAT_LABELS[i]}
+                </span>
+              ))}
+            </div>
+          </div>
+          {answer.rows.map((r) => (
+            <div key={r.track} className="flex items-center gap-2">
+              <span className="w-14 shrink-0 text-right text-xs font-medium text-gray-600">
+                {r.label}
+              </span>
+              <div className="flex gap-1">
+                {Array.from({ length: answer.steps }, (_, i) => {
+                  const on = cells[r.track][i] === 'x'
+                  const want = r.target[i] === 'x'
+                  const wrongOn = result && !r.locked && on && !want
+                  const missed = result && !r.locked && !on && want
+                  return (
+                    <button
+                      key={i}
+                      disabled={r.locked || result !== null}
+                      onClick={() => toggle(r.track, i)}
+                      aria-label={`${r.label} ${BEAT_LABELS[i]}`}
+                      className={clsx(
+                        'h-9 w-9 rounded-md transition',
+                        r.locked
+                          ? on
+                            ? 'bg-gray-400'
+                            : 'bg-gray-200'
+                          : on
+                            ? 'bg-violet-600'
+                            : 'bg-gray-200 hover:bg-gray-300',
+                        wrongOn && 'bg-red-400',
+                        missed && 'bg-amber-300',
+                      )}
+                    />
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {!result && (
+        <button className={clsx(buttonClass, 'mt-4')} onClick={check}>
+          Check
+        </button>
+      )}
     </div>
   )
 }

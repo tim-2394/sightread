@@ -84,10 +84,45 @@ export class DrumMachine {
   }
 
   /** Play one sound right away, for feedback when you click a cell. */
-  audition(track: TrackId, state: MachineState, velocity = 100) {
+  audition(track: TrackId, o: { velocity?: number; bassNote?: number; grit?: boolean } = {}) {
     const ctx = this.ensure()
     void ctx.resume()
-    this.voice(track, ctx.currentTime + 0.005, velocity / 127, state.pattern.bassNote, state.grit)
+    this.voice(
+      track,
+      ctx.currentTime + 0.005,
+      (o.velocity ?? 100) / 127,
+      o.bassNote ?? 29,
+      !!o.grit,
+    )
+  }
+
+  /**
+   * Play a pattern a fixed number of times, then stop. Returns how long it lasts in ms.
+   * `stepBeats` is how many beats one step lasts (0.25 = 16th notes, 0.5 = 8th notes).
+   */
+  playPattern(p: Pattern, opts: { loops?: number; stepBeats?: number } = {}): number {
+    const ctx = this.ensure()
+    void ctx.resume()
+    const stepSec = (60 / p.bpm) * (opts.stepBeats ?? 0.25)
+    const total = p.steps * (opts.loops ?? 1)
+    const t0 = ctx.currentTime + 0.06
+    for (let i = 0; i < total; i++) {
+      const idx = i % p.steps
+      this.scheduleStep(p, idx, t0 + i * stepSec + this.swingDelay(p, idx, stepSec), [], false)
+    }
+    return (total * stepSec + 0.06) * 1000 + 600
+  }
+
+  private swingDelay(p: Pattern, idx: number, stepSec: number) {
+    return idx % 2 === 1 ? (p.swing / 50 - 1) * stepSec : 0
+  }
+
+  private scheduleStep(p: Pattern, idx: number, t: number, muted: TrackId[], grit: boolean) {
+    for (const track of TRACKS) {
+      if (muted.includes(track.id)) continue
+      const v = velocityOf(p.rows[track.id][idx] ?? '.')
+      if (v) this.voice(track.id, t, v / 127, p.bassNote, grit)
+    }
   }
 
   private tick = () => {
@@ -98,13 +133,8 @@ export class DrumMachine {
     while (this.nextTime < ctx.currentTime + LOOKAHEAD_S) {
       const stepSec = 60 / p.bpm / 4
       const idx = this.counter % p.steps
-      const swing = idx % 2 === 1 ? (p.swing / 50 - 1) * stepSec : 0
-      const t = this.nextTime + swing
-      for (const track of TRACKS) {
-        if (state.muted.includes(track.id)) continue
-        const v = velocityOf(p.rows[track.id][idx] ?? '.')
-        if (v) this.voice(track.id, t, v / 127, p.bassNote, state.grit)
-      }
+      const t = this.nextTime + this.swingDelay(p, idx, stepSec)
+      this.scheduleStep(p, idx, t, state.muted, state.grit)
       this.queue.push({ step: idx, time: t })
       this.nextTime += stepSec
       this.counter++
@@ -218,4 +248,11 @@ export class DrumMachine {
       }
     }
   }
+}
+
+let shared: DrumMachine | null = null
+
+/** One machine for pages that only play short sounds, so they don't each open an audio context. */
+export function getSharedMachine(): DrumMachine {
+  return (shared ??= new DrumMachine())
 }
