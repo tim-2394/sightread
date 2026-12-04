@@ -17,6 +17,8 @@ export type KeyboardProps = {
   highlights?: ReadonlyMap<number, string>
   /** Show a letter on every white key. */
   labels?: boolean
+  /** MIDI note -> short text (e.g. a finger number) drawn in a circle on the key. */
+  badges?: ReadonlyMap<number, string>
 }
 
 export const PRESSED_COLOR = '#f59e0b'
@@ -25,7 +27,7 @@ export const PRESSED_COLOR = '#f59e0b'
  * On-screen piano. Clicking or touching keys behaves like a MIDI keyboard:
  * it presses/releases notes on the shared midiState.
  */
-export function Keyboard({ from, to, highlights, labels }: KeyboardProps) {
+export function Keyboard({ from, to, highlights, labels, badges }: KeyboardProps) {
   const pressed = usePressedNotes()
   const held = useRef(new Map<number, number>()) // pointerId -> note
 
@@ -98,6 +100,29 @@ export function Keyboard({ from, to, highlights, labels }: KeyboardProps) {
           )}
         </g>
       ))}
+      {badges &&
+        whites
+          .filter((n) => badges.has(n))
+          .map((n) => (
+            <g key={`b${n}`} pointerEvents="none">
+              <circle
+                cx={whiteIndex.get(n)! * WHITE_W + WHITE_W / 2}
+                cy={HEIGHT - 30}
+                r={9}
+                fill="#1d4ed8"
+              />
+              <text
+                x={whiteIndex.get(n)! * WHITE_W + WHITE_W / 2}
+                y={HEIGHT - 26}
+                textAnchor="middle"
+                fontSize={11}
+                fontWeight={700}
+                fill="white"
+              >
+                {badges.get(n)}
+              </text>
+            </g>
+          ))}
       {blacks.map((note) => (
         <rect
           key={note}

@@ -4,6 +4,7 @@ import { PropsWithChildren, ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 
 const TABS = [
+  { to: '/hands', label: 'Keys & fingers' },
   { to: '/learn', label: 'Read music' },
   { to: '/chords', label: 'Chords' },
   { to: '/scales', label: 'Scales' },
@@ -17,13 +18,13 @@ export function PracticeShell({ children }: PropsWithChildren) {
     <div className="flex min-h-screen flex-col bg-gray-100 text-gray-900">
       <AppBar />
       <div className="border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-(--breakpoint-lg) gap-1 px-4 md:px-8">
+        <div className="mx-auto flex max-w-(--breakpoint-lg) gap-1 overflow-x-auto px-4 md:px-8">
           {TABS.map((tab) => (
             <Link
               key={tab.to}
               to={tab.to}
               className={clsx(
-                'border-b-2 px-4 py-3 text-sm font-medium no-underline transition',
+                'border-b-2 px-4 py-3 text-sm font-medium whitespace-nowrap no-underline transition',
                 pathname === tab.to
                   ? 'border-violet-600 text-violet-700'
                   : 'border-transparent text-gray-600 hover:text-gray-900',
