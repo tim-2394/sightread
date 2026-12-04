@@ -1,6 +1,7 @@
 import { Select, Sizer } from '@/components'
 import { SelectItem } from '@/components/Select.tsx'
 import midiState from '@/features/midi'
+import { usePersistedState } from '@/features/persist'
 import { usePlayer } from '@/features/player'
 import { getHandSettings, SongVisualizer } from '@/features/SongVisualization'
 import { getDefaultSongSettings } from '@/features/SongVisualization/utils'
@@ -42,9 +43,12 @@ function useGeneratedSong(
 
 // type QueryState = { level: string; clef: string; generator: Generator }
 type PhraseClefType = 'treble' | 'bass' | 'grand'
+// 'notes' = falling notes over a keyboard with letter names; 'sheet' = standard notation.
+type PhraseDisplay = 'notes' | 'sheet'
 export default function Phrases() {
   const [songConfig, setSongConfig] = useState(getDefaultSongSettings())
   const player = usePlayer()
+  const [display, setDisplay] = usePersistedState<PhraseDisplay>('phrasesDisplay', 'notes')
   const [isMidiModalOpen, setMidiModal] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams({
     level: '0',
@@ -97,11 +101,15 @@ export default function Phrases() {
   useEffect(() => {
     if (!song) return
     const config = getDefaultSongSettings(song)
-    config.visualization = 'sheet'
     config.skipMissedNotes = true
     setSongConfig(config)
     player.setSong(song, config)
   }, [song, player, setSongConfig])
+
+  const visualConfig: SongConfig =
+    display === 'sheet'
+      ? { ...songConfig, visualization: 'sheet' }
+      : { ...songConfig, visualization: 'falling-notes', noteLabels: 'alphabetical' }
 
   return (
     <>
@@ -162,6 +170,15 @@ export default function Phrases() {
             <SelectItem id="bass">Bass</SelectItem>
             <SelectItem id="grand">Grand</SelectItem>
           </Select>
+          <Select
+            className="max-w-fit"
+            aria-label="Display"
+            selectedKey={display}
+            onSelectionChange={(d: any) => setDisplay(d as PhraseDisplay)}
+          >
+            <SelectItem id="notes">Note names</SelectItem>
+            <SelectItem id="sheet">Sheet music</SelectItem>
+          </Select>
         </div>
         <Sizer height={24} />
         <div className="flex h-[100px] w-full items-center justify-center gap-8">
@@ -171,10 +188,15 @@ export default function Phrases() {
           <StatDisplay label="Streak">{streak}</StatDisplay>
         </div>
         <Sizer height={32} />
-        <div className={'relative mx-auto h-[400px] w-[calc(100%-100px)] justify-center bg-white'}>
+        <div
+          className={clsx(
+            'relative mx-auto h-[400px] w-[calc(100%-100px)] justify-center',
+            display === 'sheet' ? 'bg-white' : 'bg-[#0f1014]',
+          )}
+        >
           <SongVisualizer
             song={song}
-            config={songConfig}
+            config={visualConfig}
             hand={hand as Hand}
             handSettings={getHandSettings(songConfig)}
             getTime={() => player.getTime()}
