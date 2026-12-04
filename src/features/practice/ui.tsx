@@ -5,6 +5,7 @@ import { Link, useLocation } from 'react-router'
 
 const TABS = [
   { to: '/hands', label: 'Keys & fingers' },
+  { to: '/rhythm', label: 'Rhythm' },
   { to: '/learn', label: 'Read music' },
   { to: '/chords', label: 'Chords' },
   { to: '/scales', label: 'Scales' },
