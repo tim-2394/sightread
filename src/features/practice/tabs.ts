@@ -7,6 +7,7 @@ export const LEARN_TABS = [
   { to: '/chords', label: 'Chords' },
   { to: '/scales', label: 'Scales' },
   { to: '/jam', label: 'Jam' },
+  { to: '/workflow', label: 'Beat workflow' },
   { to: '/beats', label: 'Beat making' },
   { to: '/sequencer', label: 'Sequencer' },
   { to: '/daw', label: 'DAW tips' },
