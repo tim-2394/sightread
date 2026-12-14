@@ -158,7 +158,8 @@ export function computeRig(hand: PianoHand, fingertips: readonly FingerTip[]): R
   const targets = fingerTargets(fingertips, dir)
   const used = targets.filter((t) => t.assigned)
 
-  const length = (rig: FingerRig) => dist(rig.tip, rig.pivot) * SCALE
+  const naturalTip = (rig: FingerRig) => rig.tip
+  const length = (rig: FingerRig) => dist(naturalTip(rig), rig.pivot) * SCALE
   const meanTargetX = used.reduce((sum, t) => sum + t.x, 0) / used.length
   const meanPivotU = used.reduce((sum, t) => sum + t.rig.pivot[0], 0) / used.length
   const meanPivotV = used.reduce((sum, t) => sum + t.rig.pivot[1], 0) / used.length
@@ -173,7 +174,7 @@ export function computeRig(hand: PianoHand, fingertips: readonly FingerTip[]): R
   type Pose = { angle: number; ratio: number }
   const poses = new Map<number, Pose>()
   const naturalAngle = (rig: FingerRig) =>
-    Math.atan2(rig.tip[1] - rig.pivot[1], rig.tip[0] - rig.pivot[0])
+    Math.atan2(naturalTip(rig)[1] - rig.pivot[1], naturalTip(rig)[0] - rig.pivot[0])
   for (const { rig, x, y, assigned } of targets) {
     if (!assigned) continue
     const [px, py] = rig.pivot
@@ -181,7 +182,7 @@ export function computeRig(hand: PianoHand, fingertips: readonly FingerTip[]): R
     const dv = toV(y) - py
     poses.set(rig.finger, {
       angle: Math.atan2(dv, du) - naturalAngle(rig),
-      ratio: clamp(Math.hypot(du, dv) / dist(rig.tip, rig.pivot), MIN_RATIO, MAX_RATIO),
+      ratio: clamp(Math.hypot(du, dv) / dist(naturalTip(rig), rig.pivot), MIN_RATIO, MAX_RATIO),
     })
   }
   // Fingers without a key relax: they follow their neighbours' lean and are slightly curled.

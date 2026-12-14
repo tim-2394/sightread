@@ -6,6 +6,7 @@ import {
   type FingerPlacement,
   type PianoHand,
 } from './handPlacementGeometry'
+import { fitPose } from './handPose'
 import { computeRig, FINGER_ORDER, FINGER_RIGS, HAND_IMAGE, PALM_CLIP } from './handRig'
 
 type HandPlacementProps = PropsWithChildren<{
@@ -62,9 +63,20 @@ export function KeyboardHandOverlay({
       {hands.map((hand) => {
         const shape = getHandShape(hand, placements, keyboard)
         if (!shape) return null
+        const id = `hand-${hand}`
+        const pose = fitPose(hand, shape.fingertips)
+        if (pose) {
+          return (
+            <g key={hand}>
+              <g opacity={0.88} transform={pose.placement}>
+                <image href={pose.src} width={pose.width} height={pose.height} />
+              </g>
+              <FingerBadges badges={pose.badges} />
+            </g>
+          )
+        }
         const rig = computeRig(hand, shape.fingertips)
         if (!rig) return null
-        const id = `hand-${hand}`
 
         return (
           <g key={hand}>
@@ -117,32 +129,37 @@ export function KeyboardHandOverlay({
                 <image href={HAND_IMAGE.src} width={HAND_IMAGE.width} height={HAND_IMAGE.height} />
               </g>
             </g>
-            {rig.badges.map((badge) => (
-              <g key={badge.note}>
-                <circle
-                  cx={badge.x}
-                  cy={badge.y}
-                  r={7.2}
-                  fill="#1d4ed8"
-                  stroke="white"
-                  strokeWidth={1}
-                />
-                <text
-                  x={badge.x}
-                  y={badge.y + 3.6}
-                  textAnchor="middle"
-                  fontSize={10}
-                  fontWeight={700}
-                  fill="white"
-                >
-                  {badge.finger}
-                </text>
-              </g>
-            ))}
+            <FingerBadges badges={rig.badges} />
           </g>
         )
       })}
     </svg>
+  )
+}
+
+function FingerBadges({
+  badges,
+}: {
+  badges: readonly { note: number; finger: number; x: number; y: number }[]
+}) {
+  return (
+    <>
+      {badges.map((badge) => (
+        <g key={badge.note}>
+          <circle cx={badge.x} cy={badge.y} r={7.2} fill="#1d4ed8" stroke="white" strokeWidth={1} />
+          <text
+            x={badge.x}
+            y={badge.y + 3.6}
+            textAnchor="middle"
+            fontSize={10}
+            fontWeight={700}
+            fill="white"
+          >
+            {badge.finger}
+          </text>
+        </g>
+      ))}
+    </>
   )
 }
 
