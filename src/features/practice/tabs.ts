@@ -12,4 +12,5 @@ export const LEARN_TABS = [
   { to: '/sequencer', label: 'Sequencer' },
   { to: '/daw', label: 'DAW tips' },
   { to: '/quiz', label: 'Quiz' },
+  { to: '/sprint', label: 'Note sprint' },
 ]
