@@ -6,6 +6,7 @@ import {
   type FingerPlacement,
   type PianoHand,
 } from './handPlacementGeometry'
+import { computeRig, FINGER_ORDER, FINGER_RIGS, HAND_IMAGE, PALM_CLIP } from './handRig'
 
 type HandPlacementProps = PropsWithChildren<{
   from: number
@@ -61,45 +62,80 @@ export function KeyboardHandOverlay({
       {hands.map((hand) => {
         const shape = getHandShape(hand, placements, keyboard)
         if (!shape) return null
-        const mirror =
-          hand === 'left' ? `translate(${shape.mirrorCenter * 2} 0) scale(-1 1)` : undefined
+        const rig = computeRig(hand, shape.fingertips)
+        if (!rig) return null
+        const id = `hand-${hand}`
 
         return (
           <g key={hand}>
-            <g transform={mirror}>
-              <path
-                d={shape.outlinePath}
-                fill="#e7aa89"
-                fillOpacity={0.43}
-                stroke="#7c4b37"
-                strokeOpacity={0.82}
-                strokeWidth={1.6}
-                strokeLinejoin="round"
-              />
-              <g
-                fill="none"
-                stroke="#9a6a54"
-                strokeOpacity={0.68}
-                strokeWidth={1.3}
-                strokeLinecap="round"
+            <defs>
+              {FINGER_RIGS.map(({ finger, clip }) => (
+                <clipPath key={finger} id={`${id}-clip-${finger}`}>
+                  <polygon points={clip.map((p) => p.join(',')).join(' ')} />
+                </clipPath>
+              ))}
+              <linearGradient
+                id={`${id}-fade`}
+                gradientUnits="userSpaceOnUse"
+                x1="0"
+                y1="560"
+                x2="0"
+                y2="770"
               >
-                {shape.palmCreases.map((path) => (
-                  <path key={path} d={path} />
-                ))}
+                <stop offset="0" stopColor="white" />
+                <stop offset="1" stopColor="black" />
+              </linearGradient>
+              <mask
+                id={`${id}-mask`}
+                maskUnits="userSpaceOnUse"
+                x="0"
+                y="0"
+                width="600"
+                height="770"
+              >
+                <rect width="600" height="770" fill={`url(#${id}-fade)`} />
+              </mask>
+              <clipPath id={`${id}-clip-palm`}>
+                <polygon points={PALM_CLIP.map((p) => p.join(',')).join(' ')} />
+              </clipPath>
+            </defs>
+            <g opacity={0.88} transform={rig.placement} mask={`url(#${id}-mask)`}>
+              {FINGER_ORDER.map((finger) => {
+                const piece = rig.pieces.find((p) => p.finger === finger)!
+                return (
+                  <image
+                    key={finger}
+                    href={HAND_IMAGE.src}
+                    width={HAND_IMAGE.width}
+                    height={HAND_IMAGE.height}
+                    transform={piece.transform}
+                    clipPath={`url(#${id}-clip-${finger})`}
+                  />
+                )
+              })}
+              <g clipPath={`url(#${id}-clip-palm)`}>
+                <image href={HAND_IMAGE.src} width={HAND_IMAGE.width} height={HAND_IMAGE.height} />
               </g>
             </g>
-            {shape.fingertips.map((tip) => (
-              <g key={tip.note}>
-                <circle cx={tip.centerX} cy={tip.badgeY} r={7.2} fill="#1d4ed8" />
+            {rig.badges.map((badge) => (
+              <g key={badge.note}>
+                <circle
+                  cx={badge.x}
+                  cy={badge.y}
+                  r={7.2}
+                  fill="#1d4ed8"
+                  stroke="white"
+                  strokeWidth={1}
+                />
                 <text
-                  x={tip.centerX}
-                  y={tip.badgeY + 3.6}
+                  x={badge.x}
+                  y={badge.y + 3.6}
                   textAnchor="middle"
                   fontSize={10}
                   fontWeight={700}
                   fill="white"
                 >
-                  {tip.finger}
+                  {badge.finger}
                 </text>
               </g>
             ))}
