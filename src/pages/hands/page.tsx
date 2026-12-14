@@ -46,6 +46,9 @@ export default function HandsPage() {
   const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0]
   const { mode, hand, help: showHelp } = level
 
+  // Help levels show the hand and the target keys. No-help levels show a bare keyboard.
+  const guided = mode === 'fingers' && showHelp
+  const showOverlayNow = guided && showPlacementOverlay
   const placements = useMemo(() => levelPlacements(level), [level])
   const handPosition = useMemo(() => handPositionPlacements(hand), [hand])
   const pick = () => nextTarget(level)
@@ -125,24 +128,21 @@ export default function HandsPage() {
   const wrong = feedback?.ok === false
   const placement = placements.find((p) => p.note === target)
   const badges = useMemo(
-    () =>
-      mode === 'fingers' && showHelp
-        ? new Map(placements.map((p) => [p.note, String(p.finger)]))
-        : undefined,
-    [mode, showHelp, placements],
+    () => (guided ? new Map(placements.map((p) => [p.note, String(p.finger)])) : undefined),
+    [guided, placements],
   )
   const highlights = useMemo(() => {
     const m = new Map<number, string>()
-    if (mode === 'fingers') placements.forEach((p) => m.set(p.note, '#bfdbfe'))
+    if (guided) placements.forEach((p) => m.set(p.note, '#bfdbfe'))
     if (mode === 'find' && showHelp) m.set(target, '#bbf7d0')
     return m
-  }, [mode, placements, showHelp, target])
+  }, [guided, mode, placements, showHelp, target])
   const keyboard = (
     <Keyboard
       from={FROM}
       to={TO}
       highlights={highlights}
-      badges={showPlacementOverlay ? undefined : badges}
+      badges={showOverlayNow ? undefined : badges}
       flash={flash}
       labels
     />
@@ -173,14 +173,16 @@ export default function HandsPage() {
               keys in a row: one finger per key, with no jumping around. This is the{' '}
               <b>five-finger position</b>, and almost every beginner song starts here.
             </p>
-            <label className="mb-4 flex items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={showPlacementOverlay}
-                onChange={(e) => setShowPlacementOverlay(e.target.checked)}
-              />
-              Keep hand placement visible during drills
-            </label>
+            {guided && (
+              <label className="mb-4 flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={showPlacementOverlay}
+                  onChange={(e) => setShowPlacementOverlay(e.target.checked)}
+                />
+                Keep hand placement visible during drills
+              </label>
+            )}
 
             {showPlacementStep ? (
               <div className="space-y-4">
@@ -248,7 +250,7 @@ export default function HandsPage() {
                   </div>
                 )}
 
-                {showPlacementOverlay ? (
+                {showOverlayNow ? (
                   <HandPlacement from={FROM} to={TO} placements={handPosition}>
                     {keyboard}
                   </HandPlacement>
