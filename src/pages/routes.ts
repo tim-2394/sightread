@@ -11,6 +11,7 @@ export default [
   route('sequencer', './sequencer/page.tsx'),
   route('daw', './daw/page.tsx'),
   route('quiz', './quiz/page.tsx'),
+  route('sprint', './sprint/page.tsx'),
   route('learn', './learn/page.tsx'),
   route('chords', './chords/page.tsx'),
   route('scales', './scales/page.tsx'),
