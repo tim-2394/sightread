@@ -1,8 +1,10 @@
+import { HelpTip, Slider } from '@/components'
 import { usePersistedState } from '@/features/persist'
-import { usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
+import { useNoteEvents, usePianoSound, useReleaseOnUnmount } from '@/features/practice/hooks'
 import { Keyboard } from '@/features/practice/Keyboard'
 import {
   buttonClass,
+  Control,
   Field,
   ghostButtonClass,
   Panel,
@@ -22,7 +24,7 @@ import {
 } from '@/features/theory/chords'
 import { useLazyStableRef } from '@/hooks'
 import clsx from 'clsx'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { JamEngine } from './engine'
 
 type Settings = {
@@ -47,6 +49,10 @@ export default function JamPage() {
     click: true,
     labels: false,
   })
+  const [jamPracticeSeconds, setJamPracticeSeconds] = usePersistedState<number>(
+    'jamPracticeSeconds',
+    0,
+  )
   usePianoSound()
   useReleaseOnUnmount()
   const engine = useLazyStableRef(() => new JamEngine())
@@ -62,13 +68,36 @@ export default function JamPage() {
     bar: number
     barsTotal: number
   } | null>(null)
+  const startedAt = useRef<number | null>(null)
+  const playedNotes = useRef(0)
+  const jamPracticeSecondsRef = useRef(jamPracticeSeconds)
+  jamPracticeSecondsRef.current = jamPracticeSeconds
+
+  useNoteEvents((event) => {
+    if (event.type === 'down' && startedAt.current !== null) playedNotes.current++
+  })
+
+  const saveJamPractice = useCallback(() => {
+    if (startedAt.current === null) return
+    const seconds = Math.floor((Date.now() - startedAt.current) / 1000)
+    startedAt.current = null
+    if (playedNotes.current > 0 && seconds > 0) {
+      const total = jamPracticeSecondsRef.current + seconds
+      jamPracticeSecondsRef.current = total
+      setJamPracticeSeconds(total)
+    }
+    playedNotes.current = 0
+  }, [setJamPracticeSeconds])
 
   const start = () => {
+    startedAt.current = Date.now()
+    playedNotes.current = 0
     engine.clickEnabled = settings.click
     engine.start({ chords, bpm: settings.bpm, onBeat: setPos })
     setRunning(true)
   }
   const stop = () => {
+    saveJamPractice()
     engine.stop()
     setRunning(false)
     setPos(null)
@@ -88,7 +117,18 @@ export default function JamPage() {
     // Restart only when the music itself changes, not on every bpm tweak.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chords])
-  useEffect(() => () => engine.stop(), [engine])
+  useEffect(() => {
+    const saveOnPageHide = () => {
+      saveJamPractice()
+      engine.stop()
+    }
+    window.addEventListener('pagehide', saveOnPageHide)
+    return () => {
+      window.removeEventListener('pagehide', saveOnPageHide)
+      saveJamPractice()
+      engine.stop()
+    }
+  }, [engine, saveJamPractice])
 
   const current = running && pos ? chords[pos.chordIndex] : chords[0]
   const scalePcs = scaleTones(key, progression.scale).map((t) => t.pc)
@@ -148,17 +188,26 @@ export default function JamPage() {
               ))}
             </select>
           </Field>
-          <Field label={`Tempo: ${settings.bpm} BPM`}>
-            <input
-              type="range"
-              min={50}
-              max={160}
-              step={5}
-              value={settings.bpm}
-              onChange={(e) => setSettings({ ...settings, bpm: Number(e.target.value) })}
-              className="h-10 w-44 accent-violet-600"
-            />
-          </Field>
+          <Control
+            label={`Tempo: ${settings.bpm} BPM`}
+            tip={
+              <HelpTip term="tempo">
+                Beats per minute: how fast the backing plays. Higher is faster.
+              </HelpTip>
+            }
+          >
+            <div className="h-9 w-44">
+              <Slider
+                thumbLabel="Tempo"
+                valueText={`${settings.bpm} BPM`}
+                min={50}
+                max={160}
+                step={5}
+                value={[settings.bpm]}
+                onValueChange={([bpm]) => setSettings({ ...settings, bpm })}
+              />
+            </div>
+          </Control>
           <label className="flex items-center gap-2 pb-2 text-sm text-gray-600">
             <input
               type="checkbox"

@@ -1,5 +1,6 @@
 export { Dialog } from './Dialog'
 export { Dropdown } from './Dropdown'
+export { HelpTip } from './HelpTip'
 export { MarketingFooter } from './MarketingFooter'
 export { Popover } from './Popover'
 export { Select } from './Select'

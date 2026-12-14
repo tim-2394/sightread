@@ -1,4 +1,5 @@
 import { usePersistedState } from '@/features/persist'
+import { LevelOverview } from '@/features/practice/LevelOverview'
 import { buttonClass, ghostButtonClass, Panel, PracticeShell } from '@/features/practice/ui'
 import clsx from 'clsx'
 import { useState } from 'react'
@@ -25,40 +26,18 @@ export default function BeatsPage() {
   return (
     <PracticeShell>
       <div className="flex flex-col gap-6 md:flex-row">
-        <nav className="shrink-0 md:w-64">
+        <aside className="shrink-0 md:w-64">
           <h1 className="mb-1 text-2xl font-semibold">Beat making</h1>
-          <p className="mb-4 text-sm text-gray-600">
-            {done.length} of {BEAT_LESSONS.length} lessons done. Works in FL Studio, Logic or any
-            other DAW.
-          </p>
-          <ol className="flex flex-col gap-1">
-            {BEAT_LESSONS.map((l, i) => (
-              <li key={l.id}>
-                <button
-                  onClick={() => setLessonId(l.id)}
-                  className={clsx(
-                    'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition',
-                    l.id === lesson.id ? 'bg-violet-600 text-white' : 'bg-white hover:bg-violet-50',
-                  )}
-                >
-                  <span
-                    className={clsx(
-                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                      done.includes(l.id)
-                        ? 'bg-green-500 text-white'
-                        : l.id === lesson.id
-                          ? 'bg-white/25'
-                          : 'bg-gray-200',
-                    )}
-                  >
-                    {done.includes(l.id) ? '✓' : i + 1}
-                  </span>
-                  {l.title}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
+          <LevelOverview
+            ariaLabel="Beat making lessons"
+            itemLabel="lessons"
+            items={BEAT_LESSONS}
+            activeId={lesson.id}
+            passedIds={done}
+            onSelect={setLessonId}
+          />
+          <p className="mt-3 text-sm text-gray-600">Works in FL Studio, Logic or any other DAW.</p>
+        </aside>
 
         <main className="min-w-0 grow">
           <LessonView

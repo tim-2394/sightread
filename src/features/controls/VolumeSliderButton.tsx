@@ -21,6 +21,8 @@ export function VolumeSliderButton() {
       <div className="relative z-20 flex h-44 w-8 flex-col items-center bg-white p-2">
         <Slider
           orientation="vertical"
+          thumbLabel="Volume"
+          valueText={`${Math.round(volume * 100)}%`}
           min={0}
           max={1}
           step={0.01}

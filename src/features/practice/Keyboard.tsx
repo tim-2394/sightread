@@ -1,12 +1,14 @@
 import midiState from '@/features/midi'
-import { isBlack } from '@/features/theory'
 import { useRef } from 'react'
+import {
+  BLACK_KEY_HEIGHT,
+  BLACK_KEY_WIDTH,
+  getKeyboardGeometry,
+  KEYBOARD_HEIGHT,
+  WHITE_KEY_WIDTH,
+} from './handPlacementGeometry'
 import { usePressedNotes } from './hooks'
 
-const WHITE_W = 24
-const HEIGHT = 130
-const BLACK_W = 15
-const BLACK_H = 80
 const LETTERS: Record<number, string> = { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' }
 
 export type KeyboardProps = {
@@ -32,12 +34,7 @@ export const PRESSED_COLOR = '#f59e0b'
 export function Keyboard({ from, to, highlights, labels, badges, flash }: KeyboardProps) {
   const pressed = usePressedNotes()
   const held = useRef(new Map<number, number>()) // pointerId -> note
-
-  const whites: number[] = []
-  for (let n = from; n <= to; n++) if (!isBlack(n)) whites.push(n)
-  const whiteIndex = new Map(whites.map((n, i) => [n, i]))
-  const blacks: number[] = []
-  for (let n = from; n <= to; n++) if (isBlack(n) && whiteIndex.has(n - 1)) blacks.push(n)
+  const geometry = getKeyboardGeometry(from, to)
 
   const fillFor = (note: number, base: string) =>
     flash?.get(note) ?? (pressed.has(note) ? PRESSED_COLOR : (highlights?.get(note) ?? base))
@@ -66,34 +63,33 @@ export function Keyboard({ from, to, highlights, labels, badges, flash }: Keyboa
     }
   }
 
-  const width = whites.length * WHITE_W
   return (
     <svg
-      viewBox={`0 0 ${width} ${HEIGHT}`}
-      className="w-full touch-none select-none"
+      viewBox={`0 0 ${geometry.width} ${KEYBOARD_HEIGHT}`}
+      className="block w-full touch-none select-none"
       role="group"
       aria-label="Piano keyboard"
     >
-      {whites.map((note, i) => (
+      {geometry.whiteKeys.map(({ note, x }) => (
         <g key={note} {...handlers(note)} style={{ cursor: 'pointer' }}>
           <rect
-            x={i * WHITE_W}
+            x={x}
             y={0}
-            width={WHITE_W}
-            height={HEIGHT}
-            fill={fillFor(note, '#fffdf5')}
-            stroke="#44403c"
+            width={WHITE_KEY_WIDTH}
+            height={KEYBOARD_HEIGHT}
+            fill={fillFor(note, 'var(--canvas-key-white)')}
+            stroke="var(--canvas-key-white-stroke)"
             strokeWidth={1}
             rx={2}
           />
           {(labels || note % 12 === 0) && (
             <text
-              x={i * WHITE_W + WHITE_W / 2}
-              y={HEIGHT - 8}
+              x={x + WHITE_KEY_WIDTH / 2}
+              y={KEYBOARD_HEIGHT - 8}
               textAnchor="middle"
               fontSize={note % 12 === 0 && !labels ? 8 : 10}
               fontWeight={600}
-              fill="#57534e"
+              fill="var(--canvas-key-white-label)"
               pointerEvents="none"
             >
               {LETTERS[note % 12]}
@@ -103,37 +99,32 @@ export function Keyboard({ from, to, highlights, labels, badges, flash }: Keyboa
         </g>
       ))}
       {badges &&
-        whites
-          .filter((n) => badges.has(n))
-          .map((n) => (
-            <g key={`b${n}`} pointerEvents="none">
-              <circle
-                cx={whiteIndex.get(n)! * WHITE_W + WHITE_W / 2}
-                cy={HEIGHT - 30}
-                r={9}
-                fill="#1d4ed8"
-              />
+        geometry.whiteKeys
+          .filter(({ note }) => badges.has(note))
+          .map(({ note, centerX }) => (
+            <g key={`b${note}`} pointerEvents="none">
+              <circle cx={centerX} cy={KEYBOARD_HEIGHT - 30} r={9} fill="#1d4ed8" />
               <text
-                x={whiteIndex.get(n)! * WHITE_W + WHITE_W / 2}
-                y={HEIGHT - 26}
+                x={centerX}
+                y={KEYBOARD_HEIGHT - 26}
                 textAnchor="middle"
                 fontSize={11}
                 fontWeight={700}
                 fill="white"
               >
-                {badges.get(n)}
+                {badges.get(note)}
               </text>
             </g>
           ))}
-      {blacks.map((note) => (
+      {geometry.blackKeys.map(({ note, x }) => (
         <rect
           key={note}
-          x={(whiteIndex.get(note - 1)! + 1) * WHITE_W - BLACK_W / 2}
+          x={x}
           y={0}
-          width={BLACK_W}
-          height={BLACK_H}
-          fill={fillFor(note, '#1c1917')}
-          stroke="#0c0a09"
+          width={BLACK_KEY_WIDTH}
+          height={BLACK_KEY_HEIGHT}
+          fill={fillFor(note, 'var(--canvas-key-black)')}
+          stroke="var(--canvas-key-black-stroke)"
           rx={2}
           style={{ cursor: 'pointer' }}
           {...handlers(note)}

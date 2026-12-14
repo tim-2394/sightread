@@ -5,10 +5,16 @@ import { Providers } from './providers'
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(()=>{let preference='system';try{const saved=localStorage.getItem('sightread-theme');if(saved==='light'||saved==='dark'||saved==='system')preference=saved}catch{}const dark=preference==='dark'||(preference==='system'&&!!window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);const root=document.documentElement;root.dataset.theme=dark?'dark':'light';root.dataset.themePreference=preference;root.style.colorScheme=dark?'dark':'light';root.style.backgroundColor=dark?'hsl(230 20% 8%)':'#fff'})()`,
+          }}
+        />
 
         <title>Sightread</title>
         <meta name="author" content="Jake Fried" />

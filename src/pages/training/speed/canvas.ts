@@ -12,6 +12,7 @@ import {
   STAFF_SPACE,
 } from '@/features/drawing'
 import midiState from '@/features/midi'
+import { getCanvasThemeColor } from '@/features/theme/colors'
 import { getKey, glyphs } from '@/features/theory'
 import { Size } from '@/types'
 import { SpeedTrainingConfig as SpeedConfig, SpeedState } from './page'
@@ -41,8 +42,9 @@ export function render(state: State) {
 
 function drawStatics(state: State) {
   const { ctx, canvasSize, speedConfig } = state
-  ctx.fillStyle = 'black'
-  ctx.strokeStyle = 'black'
+  const inkColor = getCanvasThemeColor(ctx.canvas, '--canvas-ink', 'black')
+  ctx.fillStyle = inkColor
+  ctx.strokeStyle = inkColor
 
   const staffHeight = STAFF_FIVE_LINES_HEIGHT
   const staffTopY = getStaffTopY(state)
@@ -92,18 +94,20 @@ function renderSheetNote(state: State, midiNote: number, idx: number): void {
   }
 
   drawLedgerLines(ctx, canvasX - 13, 33, staffTopY, midiNote, staff)
-  drawMusicNote(ctx, canvasX, canvasY, 'black')
+  const inkColor = getCanvasThemeColor(ctx.canvas, '--canvas-ink', 'black')
+  const paperTextColor = getCanvasThemeColor(ctx.canvas, '--canvas-paper-text', 'white')
+  drawMusicNote(ctx, canvasX, canvasY, inkColor)
 
   const key = getKey(midiNote)
   const accidental = key.length == 2 && key[1]
   if (accidental) {
     ctx.font = `bold 16px ${TEXT_FONT}`
-    ctx.fillStyle = 'black'
+    ctx.fillStyle = inkColor
     ctx.fillText(accidental, canvasX - 20, canvasY + 6)
   }
   if (state.speedConfig.displayLetter) {
     ctx.font = `9px ${TEXT_FONT}`
-    ctx.fillStyle = 'white'
+    ctx.fillStyle = paperTextColor
     const step = key[0]
     ctx.fillText(step, canvasX, canvasY + 3)
   }
@@ -112,6 +116,8 @@ function renderSheetNote(state: State, midiNote: number, idx: number): void {
 
 function renderMidiPressedKeys(state: State): void {
   const { ctx, speedConfig } = state
+  const inkColor = getCanvasThemeColor(ctx.canvas, '--canvas-ink', 'black')
+  const paperTextColor = getCanvasThemeColor(ctx.canvas, '--canvas-paper-text', 'white')
   const staff = speedConfig.clef
   const staffTopY = getStaffTopY(state)
 
@@ -124,12 +130,12 @@ function renderMidiPressedKeys(state: State): void {
     const key = getKey(note)
     // is sharp
     if (key.length === 2) {
-      ctx.fillStyle = 'black'
+      ctx.fillStyle = inkColor
       drawSymbol(ctx, glyphs.accidentalSharp, canvasX - 17, canvasY, STAFF_SPACE)
     }
     if (speedConfig.displayLetter) {
       ctx.font = `9px ${TEXT_FONT}`
-      ctx.fillStyle = 'white'
+      ctx.fillStyle = paperTextColor
       ctx.fillText(key[0], canvasX, canvasY + 3)
     }
   }

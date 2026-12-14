@@ -178,7 +178,7 @@ export function drawSymbol(
   x: number,
   y: number,
   size?: number,
-  color: string | CanvasGradient = 'black',
+  color?: string | CanvasGradient,
 ) {
   ctx.save()
   if (size) {
@@ -186,8 +186,9 @@ export function drawSymbol(
   } else {
     ctx.font = MUSIC_FONT
   }
-  ctx.fillStyle = color
-  ctx.strokeStyle = color
+  const symbolColor = color ?? (ctx.fillStyle as string | CanvasGradient)
+  ctx.fillStyle = symbolColor
+  ctx.strokeStyle = symbolColor
   ctx.fillText(symbol, x, y)
   ctx.restore()
 }

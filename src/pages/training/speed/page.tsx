@@ -82,7 +82,7 @@ export default function SpeedTraining({}: Props) {
       </>
       <div
         style={{
-          backgroundColor: 'white',
+          backgroundColor: 'var(--theme-page-surface)',
           width: '100vw',
           height: `calc(100vh - 55px)`,
           position: 'fixed',
@@ -109,8 +109,8 @@ export default function SpeedTraining({}: Props) {
                 style={{
                   width: 150,
                   height: 40,
-                  backgroundColor: '#C4C4C4',
-                  border: '1px solid black',
+                  backgroundColor: 'var(--theme-speed-button-background)',
+                  border: '1px solid var(--theme-speed-button-border)',
                 }}
                 onClick={() =>
                   setSpeedState({
@@ -131,8 +131,8 @@ export default function SpeedTraining({}: Props) {
                 style={{
                   width: 150,
                   height: 40,
-                  backgroundColor: '#C4C4C4',
-                  border: '1px solid black',
+                  backgroundColor: 'var(--theme-speed-button-background)',
+                  border: '1px solid var(--theme-speed-button-border)',
                 }}
                 onClick={() =>
                   setSpeedState({

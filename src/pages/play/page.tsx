@@ -2,6 +2,7 @@ import Toast from '@/components/Toast'
 import { useSong } from '@/features/data'
 import { useSongMetadata } from '@/features/data/library'
 import midiState from '@/features/midi'
+import { usePersistedState } from '@/features/persist'
 import { requiresPermissionAtom, scanFolders } from '@/features/persist/persistence'
 import { usePlayer } from '@/features/player'
 import {
@@ -134,7 +135,9 @@ export default function PlaySongPage() {
   const requiresPermission = useAtomValue(requiresPermissionAtom)
   const [toastMsg, setToastMsg] = useState<string | null>('')
   const [toastKey, setToastKey] = useState<string>('')
+  const [songCompletions, setSongCompletions] = usePersistedState<string[]>('songCompletions', [])
   const toastKeyRef = useRef(toastKey)
+  const startedPlayback = useRef(false)
 
   const [songConfig, setSongConfig] = useSongSettings(id)
   const isRecording = !!recording
@@ -166,6 +169,42 @@ export default function PlaySongPage() {
   const countdownEnabled =
     songConfig.countdownEnabled ?? getDefaultSongSettings(song ?? undefined).countdownEnabled
   const transpose = songConfig.transpose ?? getDefaultSongSettings(song ?? undefined).transpose
+
+  useEffect(() => {
+    if (playerState.playing) {
+      startedPlayback.current = true
+      return
+    }
+    if (!playerState.paused || !startedPlayback.current) return
+    startedPlayback.current = false
+    if (
+      source !== 'builtin' ||
+      recording ||
+      loopConfig.enabled ||
+      player.currentSongTime < player.getDuration() - 0.1
+    ) {
+      return
+    }
+    const stepId =
+      id === 'twinkle-twinkle-little-star.mid'
+        ? 'twinkle'
+        : id === 'ode-to-joy.mid'
+          ? 'ode'
+          : undefined
+    if (stepId && !songCompletions.includes(stepId)) {
+      setSongCompletions([...songCompletions, stepId])
+    }
+  }, [
+    id,
+    loopConfig.enabled,
+    player,
+    playerState.paused,
+    playerState.playing,
+    recording,
+    setSongCompletions,
+    songCompletions,
+    source,
+  ])
   useEffect(() => {
     if (!songConfig.metronome) {
       setSongConfig({ ...songConfig, metronome })
